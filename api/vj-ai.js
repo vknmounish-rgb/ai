@@ -1,9 +1,21 @@
 /**
  * POST /api/vj-ai
- * Server-side AI handler for the VJ CloudTech assistant.
- * Requires XAI_API_KEY in the environment.
+ * VJ CloudTech assistant → xAI Grok
+ * Set XAI_API_KEY in the host environment (Vercel recommended).
  */
 module.exports = async function handler(req, res) {
+  // Allow the public site (and local testing) to call this API
+  const origin = req.headers.origin || '*';
+  res.setHeader('Access-Control-Allow-Origin', origin);
+  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  res.setHeader('Vary', 'Origin');
+
+  if (req.method === 'OPTIONS') {
+    res.status(204).end();
+    return;
+  }
+
   if (req.method !== 'POST') {
     res.status(405).json({ error: 'Method not allowed' });
     return;
@@ -13,12 +25,21 @@ module.exports = async function handler(req, res) {
   if (!apiKey) {
     res.status(500).json({
       error: 'AI service is not configured.',
-      setup: 'Set XAI_API_KEY in the server environment and restart.'
+      setup: 'Set XAI_API_KEY in Vercel (or your host) environment variables.'
     });
     return;
   }
 
-  const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
+  let body = req.body;
+  if (typeof body === 'string') {
+    try {
+      body = JSON.parse(body || '{}');
+    } catch {
+      body = {};
+    }
+  }
+  body = body || {};
+
   const messages = Array.isArray(body.messages) && body.messages.length
     ? body.messages
     : [{ role: 'user', content: body.message || '' }];
@@ -30,7 +51,7 @@ module.exports = async function handler(req, res) {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${apiKey}`
+        Authorization: 'Bearer ' + apiKey
       },
       body: JSON.stringify({
         model,
@@ -38,7 +59,8 @@ module.exports = async function handler(req, res) {
         messages: [
           {
             role: 'system',
-            content: 'You are the VJ CloudTech assistant. Be concise, helpful and professional. When appropriate, ask for an email address or WhatsApp number so the team can follow up.'
+            content:
+              'You are the VJ CloudTech assistant. Be concise, helpful and professional. When appropriate, ask for an email address or WhatsApp number so the team can follow up.'
           },
           ...messages
         ]
@@ -52,12 +74,16 @@ module.exports = async function handler(req, res) {
     }
 
     const data = await response.json();
-    const reply = data && data.choices && data.choices[0] && data.choices[0].message
-      ? String(data.choices[0].message.content || '').trim()
-      : 'No response generated.';
+    const reply =
+      data && data.choices && data.choices[0] && data.choices[0].message
+        ? String(data.choices[0].message.content || '').trim()
+        : 'No response generated.';
 
     res.status(200).json({ reply });
   } catch (error) {
-    res.status(500).json({ error: 'AI request failed', detail: String(error.message || error) });
+    res.status(500).json({
+      error: 'AI request failed',
+      detail: String(error.message || error)
+    });
   }
 };
