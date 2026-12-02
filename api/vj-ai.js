@@ -1,7 +1,7 @@
 /**
  * POST /api/vj-ai
- * Uses xAI Grok (OpenAI-compatible API).
- * Requires XAI_API_KEY in environment.
+ * Server-side AI handler for the VJ CloudTech assistant.
+ * Requires XAI_API_KEY in the environment.
  */
 module.exports = async function handler(req, res) {
   if (req.method !== 'POST') {
@@ -12,8 +12,8 @@ module.exports = async function handler(req, res) {
   const apiKey = process.env.XAI_API_KEY;
   if (!apiKey) {
     res.status(500).json({
-      error: 'XAI_API_KEY is not configured.',
-      setup: 'Set XAI_API_KEY in your server environment (for local/Vercel, add it to .env or project env vars and restart).'
+      error: 'AI service is not configured.',
+      setup: 'Set XAI_API_KEY in the server environment and restart.'
     });
     return;
   }
@@ -23,7 +23,6 @@ module.exports = async function handler(req, res) {
     ? body.messages
     : [{ role: 'user', content: body.message || '' }];
 
-  // Allow optional model override from client (defaults to a strong, cost-effective Grok model)
   const model = body.model || process.env.XAI_MODEL || 'grok-4.3';
 
   try {
@@ -39,7 +38,7 @@ module.exports = async function handler(req, res) {
         messages: [
           {
             role: 'system',
-            content: 'You are VJ CloudTech assistant. Be concise, helpful, professional, and ask for email or WhatsApp when needed so the team can follow up.'
+            content: 'You are the VJ CloudTech assistant. Be concise, helpful and professional. When appropriate, ask for an email address or WhatsApp number so the team can follow up.'
           },
           ...messages
         ]
@@ -48,7 +47,7 @@ module.exports = async function handler(req, res) {
 
     if (!response.ok) {
       const errText = await response.text();
-      res.status(502).json({ error: 'AI provider request failed', detail: errText });
+      res.status(502).json({ error: 'AI request failed', detail: errText });
       return;
     }
 
@@ -57,7 +56,7 @@ module.exports = async function handler(req, res) {
       ? String(data.choices[0].message.content || '').trim()
       : 'No response generated.';
 
-    res.status(200).json({ reply, model });
+    res.status(200).json({ reply });
   } catch (error) {
     res.status(500).json({ error: 'AI request failed', detail: String(error.message || error) });
   }
