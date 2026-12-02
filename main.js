@@ -8,6 +8,42 @@ const SITE_CONFIG = {
 let chatHistory = [];
 let aiUnavailable = false;
 
+function loadScript(src) {
+  return new Promise((resolve, reject) => {
+    if (document.querySelector('script[src="' + src + '"]')) {
+      resolve();
+      return;
+    }
+    const s = document.createElement('script');
+    s.src = src;
+    s.onload = () => resolve();
+    s.onerror = () => reject(new Error('Failed to load ' + src));
+    document.head.appendChild(s);
+  });
+}
+
+async function ensureAuth() {
+  if (!window.VJAuth) {
+    const base = (document.querySelector('script[src*="main.js"]') || {}).src || '';
+    const authSrc = base.includes('/') ? base.replace(/main\.js.*$/, 'auth.js') : 'auth.js';
+    try {
+      await loadScript(authSrc);
+    } catch {
+      await loadScript('auth.js');
+    }
+  }
+  if (window.VJAuth && window.VJAuth.updateAuthUI) {
+    window.VJAuth.updateAuthUI();
+  }
+}
+
+/** Ask for login only when the user tries an interactive action. */
+async function requireLoginForAction() {
+  await ensureAuth();
+  if (!window.VJAuth) return true;
+  return window.VJAuth.requireAuth();
+}
+
 function pingZapierWebhook() {
   fetch('https://hooks.zapier.com/hooks/catch/26526447/ucfeqg8/').catch(() => {});
 }
@@ -28,6 +64,7 @@ async function sendNotification(eventType, payload = {}) {
     eventType,
     page: location.pathname,
     timestamp: new Date().toISOString(),
+    user: (window.VJAuth && window.VJAuth.currentUser && window.VJAuth.currentUser()) || '',
     ...payload
   };
 
@@ -83,6 +120,10 @@ function seedWelcome(bodyEl) {
 async function sendMessage(vjInput, vjBody) {
   const message = vjInput.value.trim();
   if (!message) return;
+
+  // Login required before sending a message (interactive contact)
+  const allowed = await requireLoginForAction();
+  if (!allowed) return;
 
   appendMessage(message, 'user', vjBody);
   vjInput.value = '';
@@ -159,7 +200,8 @@ function whatsappLink(prefill) {
   return `https://wa.me/${SITE_CONFIG.phoneInternational}?text=${encodeURIComponent(prefill)}`;
 }
 
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
+  await ensureAuth();
   pingZapierWebhook();
   initSiteTracking();
   initChatWidget();
@@ -172,9 +214,14 @@ document.addEventListener('DOMContentLoaded', () => {
   if (form) {
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
+
+      // Login required before sending a consultation request
+      const allowed = await requireLoginForAction();
+      if (!allowed) return;
+
       const data = Object.fromEntries(new FormData(form).entries());
       await sendNotification('contact_form_submit', data);
-      alert('Thank you. Your message has been sent. We will contact you shortly.');
+      alert('Thank you. Your consultation request has been sent. We will contact you shortly.');
       form.reset();
     });
   }
