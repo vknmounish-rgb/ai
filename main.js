@@ -2,7 +2,6 @@ const SITE_CONFIG = {
   email: 'VjCTl@outlook.com',
   phoneInternational: '417563716225',
   notifyWebhook: 'https://hooks.zapier.com/hooks/catch/26526447/ucfeqg8/',
-  // Points to the serverless function that now uses xAI Grok
   aiEndpoint: window.VJ_AI_ENDPOINT || '/api/vj-ai'
 };
 
@@ -39,7 +38,7 @@ async function sendNotification(eventType, payload = {}) {
       body: JSON.stringify(body)
     });
   } catch (_) {
-    // no-op in static mode
+    // silent fail for static hosting
   }
 }
 
@@ -62,23 +61,23 @@ function appendMessage(text, role, bodyEl) {
 function localPreviewReply(message) {
   const text = message.toLowerCase();
   if (text.includes('price') || text.includes('cost') || text.includes('quote')) {
-    return 'For pricing, share your project scope, number of users, and timeline. We will send a tailored quote on email/WhatsApp.';
+    return 'Pricing depends on scope, users and timeline. Share a few details and we will send a tailored quote by email or WhatsApp.';
   }
   if (text.includes('sap')) {
-    return 'We support SAP/SuccessFactors implementation, integration, and optimization. Tell me your module and current challenge.';
+    return 'We work with SAP and SuccessFactors on implementation, integration and ongoing support. Which module or process are you looking at?';
   }
   if (text.includes('cloud')) {
-    return 'We handle cloud migration, governance, and support. Which platform are you using now (Azure/AWS/on-prem)?';
+    return 'We support cloud migration, governance and day-to-day operations. Are you currently on Azure, AWS or on-prem?';
   }
   if (text.includes('security') || text.includes('cyber')) {
-    return 'We can improve your cybersecurity with identity controls, backup and monitoring. Share your current setup to get a plan.';
+    return 'We help with identity, backup, monitoring and incident readiness. Happy to review your current setup if you share a few details.';
   }
-  return 'Thanks for your message. Please share your email or WhatsApp number and our team will respond quickly.';
+  return 'Thanks for your message. Leave your email or WhatsApp number and the team will get back to you shortly.';
 }
 
 function seedWelcome(bodyEl) {
   if (!bodyEl || bodyEl.children.length) return;
-  appendMessage('Hi, I am the VJ CloudTech AI assistant (powered by Grok). Ask me about SAP, cloud, security, or pricing.', 'bot', bodyEl);
+  appendMessage('Hello, I am the VJ CloudTech assistant. How can I help you today?', 'bot', bodyEl);
 }
 
 async function sendMessage(vjInput, vjBody) {
@@ -175,7 +174,7 @@ document.addEventListener('DOMContentLoaded', () => {
       e.preventDefault();
       const data = Object.fromEntries(new FormData(form).entries());
       await sendNotification('contact_form_submit', data);
-      alert('Thanks! Your request was sent. We will contact you shortly on email/WhatsApp.');
+      alert('Thank you. Your message has been sent. We will contact you shortly.');
       form.reset();
     });
   }
