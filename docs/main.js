@@ -8,6 +8,41 @@ const SITE_CONFIG = {
 let chatHistory = [];
 let aiUnavailable = false;
 
+function loadScript(src) {
+  return new Promise((resolve, reject) => {
+    if (document.querySelector('script[src="' + src + '"]')) {
+      resolve();
+      return;
+    }
+    const s = document.createElement('script');
+    s.src = src;
+    s.onload = () => resolve();
+    s.onerror = () => reject(new Error('Failed to load ' + src));
+    document.head.appendChild(s);
+  });
+}
+
+async function ensureAuth() {
+  if (!window.VJAuth) {
+    const base = (document.querySelector('script[src*="main.js"]') || {}).src || '';
+    const authSrc = base.includes('/') ? base.replace(/main\.js.*$/, 'auth.js') : 'auth.js';
+    try {
+      await loadScript(authSrc);
+    } catch {
+      await loadScript('auth.js');
+    }
+  }
+  if (window.VJAuth && window.VJAuth.updateAuthUI) {
+    window.VJAuth.updateAuthUI();
+  }
+}
+
+async function requireLoginForAction() {
+  await ensureAuth();
+  if (!window.VJAuth) return true;
+  return window.VJAuth.requireAuth();
+}
+
 function pingZapierWebhook() {
   fetch('https://hooks.zapier.com/hooks/catch/26526447/ucfeqg8/').catch(() => {});
 }
@@ -28,6 +63,7 @@ async function sendNotification(eventType, payload = {}) {
     eventType,
     page: location.pathname,
     timestamp: new Date().toISOString(),
+    user: (window.VJAuth && window.VJAuth.currentUser && window.VJAuth.currentUser()) || '',
     ...payload
   };
 
@@ -37,9 +73,7 @@ async function sendNotification(eventType, payload = {}) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body)
     });
-  } catch (_) {
-    // silent fail for static hosting
-  }
+  } catch (_) {}
 }
 
 function initSiteTracking() {
@@ -83,6 +117,9 @@ function seedWelcome(bodyEl) {
 async function sendMessage(vjInput, vjBody) {
   const message = vjInput.value.trim();
   if (!message) return;
+
+  const allowed = await requireLoginForAction();
+  if (!allowed) return;
 
   appendMessage(message, 'user', vjBody);
   vjInput.value = '';
@@ -159,7 +196,8 @@ function whatsappLink(prefill) {
   return `https://wa.me/${SITE_CONFIG.phoneInternational}?text=${encodeURIComponent(prefill)}`;
 }
 
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
+  await ensureAuth();
   pingZapierWebhook();
   initSiteTracking();
   initChatWidget();
@@ -172,9 +210,11 @@ document.addEventListener('DOMContentLoaded', () => {
   if (form) {
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
+      const allowed = await requireLoginForAction();
+      if (!allowed) return;
       const data = Object.fromEntries(new FormData(form).entries());
       await sendNotification('contact_form_submit', data);
-      alert('Thank you. Your message has been sent. We will contact you shortly.');
+      alert('Thank you. Your consultation request has been sent. We will contact you shortly.');
       form.reset();
     });
   }
