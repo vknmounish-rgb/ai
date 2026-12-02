@@ -2,6 +2,7 @@ const SITE_CONFIG = {
   email: 'VjCTl@outlook.com',
   phoneInternational: '417563716225',
   notifyWebhook: 'https://hooks.zapier.com/hooks/catch/26526447/ucfeqg8/',
+  // Points to the serverless function that now uses xAI Grok
   aiEndpoint: window.VJ_AI_ENDPOINT || '/api/vj-ai'
 };
 
@@ -12,7 +13,7 @@ function pingZapierWebhook() {
   fetch('https://hooks.zapier.com/hooks/catch/26526447/ucfeqg8/').catch(() => {});
 }
 
-async function fetchWithTimeout(url, options, timeoutMs = 8000) {
+async function fetchWithTimeout(url, options, timeoutMs = 15000) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -55,11 +56,12 @@ function appendMessage(text, role, bodyEl) {
   div.textContent = text;
   bodyEl.appendChild(div);
   bodyEl.scrollTop = bodyEl.scrollHeight;
+  return div;
 }
 
 function localPreviewReply(message) {
   const text = message.toLowerCase();
-  if (text.includes('price') || text.includes('cost')) {
+  if (text.includes('price') || text.includes('cost') || text.includes('quote')) {
     return 'For pricing, share your project scope, number of users, and timeline. We will send a tailored quote on email/WhatsApp.';
   }
   if (text.includes('sap')) {
@@ -76,7 +78,7 @@ function localPreviewReply(message) {
 
 function seedWelcome(bodyEl) {
   if (!bodyEl || bodyEl.children.length) return;
-  appendMessage('Hi, I am the VJ CloudTech AI assistant. Ask me about SAP, cloud, security, or pricing.', 'bot', bodyEl);
+  appendMessage('Hi, I am the VJ CloudTech AI assistant (powered by Grok). Ask me about SAP, cloud, security, or pricing.', 'bot', bodyEl);
 }
 
 async function sendMessage(vjInput, vjBody) {
@@ -85,10 +87,7 @@ async function sendMessage(vjInput, vjBody) {
 
   appendMessage(message, 'user', vjBody);
   vjInput.value = '';
-  const botDiv = document.createElement('div');
-  botDiv.className = 'vj-msg bot';
-  botDiv.textContent = 'Thinking...';
-  vjBody.appendChild(botDiv);
+  const botDiv = appendMessage('Thinking...', 'bot', vjBody);
 
   const emailMatch = message.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
   const phoneMatch = message.match(/(?:\+?\d[\d\s().-]{7,}\d)/);
@@ -115,11 +114,11 @@ async function sendMessage(vjInput, vjBody) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
-    }, 8000);
+    }, 15000);
 
     if (!resp.ok) throw new Error('Network error');
     const data = await resp.json();
-    const reply = data.reply || localPreviewReply(message);
+    const reply = (data.reply || data.output || localPreviewReply(message)).trim();
     botDiv.textContent = reply;
 
     chatHistory.push({ role: 'user', content: message });
