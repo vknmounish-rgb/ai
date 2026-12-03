@@ -1,7 +1,6 @@
 const SITE_CONFIG = {
-  email: 'VjCTl@outlook.com',
-  phoneInternational: '417563716225',
-  notifyWebhook: 'https://hooks.zapier.com/hooks/catch/26526447/ucfeqg8/',
+  email: 'vjct@vjct.co.uk',
+  phoneInternational: '447466310433',
   aiEndpoint: window.VJ_AI_ENDPOINT || '/api/vj-ai'
 };
 
@@ -45,7 +44,7 @@ async function requireLoginForAction() {
 }
 
 function pingZapierWebhook() {
-  fetch('https://hooks.zapier.com/hooks/catch/26526447/ucfeqg8/').catch(() => {});
+  // No third-party webhook is called from the public browser.
 }
 
 async function fetchWithTimeout(url, options, timeoutMs = 15000) {
@@ -59,7 +58,8 @@ async function fetchWithTimeout(url, options, timeoutMs = 15000) {
 }
 
 async function sendNotification(eventType, payload = {}) {
-  if (!SITE_CONFIG.notifyWebhook) return;
+  // External tracking notifications are disabled; do not forward visitor messages or contact data to a public webhook.
+  return;
   const body = {
     eventType,
     page: location.pathname,
@@ -202,7 +202,6 @@ function whatsappLink(prefill) {
 
 document.addEventListener('DOMContentLoaded', async () => {
   await ensureAuth();
-  pingZapierWebhook();
   initSiteTracking();
   initChatWidget();
 
@@ -210,19 +209,4 @@ document.addEventListener('DOMContentLoaded', async () => {
     el.setAttribute('href', whatsappLink(el.dataset.whatsappMsg));
   });
 
-  const form = document.getElementById('contactForm');
-  if (form) {
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-
-      // Login required before sending a consultation request
-      const allowed = await requireLoginForAction();
-      if (!allowed) return;
-
-      const data = Object.fromEntries(new FormData(form).entries());
-      await sendNotification('contact_form_submit', data);
-      alert('Thank you. Your consultation request has been sent. We will contact you shortly.');
-      form.reset();
-    });
-  }
 });
