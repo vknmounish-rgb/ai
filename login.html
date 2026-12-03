@@ -50,7 +50,7 @@
    }else{
     title.textContent='Set up two-step verification';
     instructions.textContent='Scan this QR code with an authenticator app. Then enter the code it generates. Keep the authenticator private.';
-    qr.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(pending.qrCode);
+    qr.src=pending.qrCode;
     qr.hidden=false;
    }
    otp.focus();status.textContent='';
