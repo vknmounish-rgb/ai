@@ -16,26 +16,26 @@
   <section class="alt">
     <div class="container">
       <h1 class="section-title">Get in touch</h1>
-      <p class="section-sub">Send your details and our team will follow up by email or WhatsApp. You will be asked to log in or register before submitting the form.</p>
+      <p class="section-sub">Send your details and our team will follow up by email or WhatsApp.</p>
       <div class="two-col">
         <article class="card">
           <img src="https://images.unsplash.com/photo-1488190211105-8b0e65b80b4e?auto=format&fit=crop&w=1200&q=80" alt="Contact">
           <div class="content">
             <h3>Direct contact</h3>
-            <p><strong>Email:</strong> <a href="mailto:VjCTl@outlook.com">VjCTl@outlook.com</a><br>
-            <strong>Phone:</strong> <a href="tel:+417563716225">+41 7563716225</a></p>
+            <p><strong>Email:</strong> <a href="mailto:vjct@vjct.co.uk">vjct@vjct.co.uk</a><br>
+            <strong>Phone:</strong> <a href="tel:+447466310433">+44 7466310433</a></p>
             <p>For a quick response, you can also message us on WhatsApp.</p>
             <a class="btn" data-whatsapp-msg="Hello VJ CloudTech, I would like to discuss IT or SAP support." target="_blank" rel="noopener">Open WhatsApp</a>
           </div>
         </article>
-        <form class="card" id="contactForm">
+        <form class="card" id="contactForm" method="POST" action="https://formspree.io/f/mqenanop">
           <div class="content">
             <h3>Request a consultation</h3>
-            <input name="name" required placeholder="Full name" class="vj-input" style="margin:8px 0">
-            <input name="email" type="email" required placeholder="Business email" class="vj-input" style="margin:8px 0">
+            <input name="name" autocomplete="name" required placeholder="Full name" class="vj-input" style="margin:8px 0">
+            <input name="email" type="email" autocomplete="email" required placeholder="Business email" class="vj-input" style="margin:8px 0">
             <input name="company" placeholder="Company" class="vj-input" style="margin:8px 0">
             <input name="phone" placeholder="Phone / WhatsApp" class="vj-input" style="margin:8px 0">
-            <textarea name="message" rows="6" required placeholder="Tell us about your goals, timeline and current challenges" class="vj-input" style="margin:8px 0;border-radius:12px"></textarea>
+            <input type="hidden" name="_subject" value="New VJ CloudTech website enquiry"><input type="text" name="_gotcha" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px"><textarea name="message" rows="6" required placeholder="Tell us about your goals, timeline and current challenges" class="vj-input" style="margin:8px 0;border-radius:12px"></textarea>
             <button class="btn" type="submit">Send consultation request</button>
           </div>
         </form>
