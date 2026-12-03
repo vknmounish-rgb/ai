@@ -39,7 +39,7 @@
   }
 
   window.VJSecureAuth = {
-    client, ADMIN_EMAIL, getAal, requireAdminAal2,
+    client, ADMIN_EMAIL, getAal, getVerifiedTotp, requireAdminAal2,
     async startSignIn(email, password) {
       const { data, error } = await client.auth.signInWithPassword({
         email: String(email || '').trim(),
@@ -49,35 +49,18 @@
       const user = data.user;
       if (!user || !user.email_confirmed_at) {
         await client.auth.signOut();
-        throw new Error('Verify your email address before signing in. Check your inbox for the confirmation link.');
+        throw new Error('Verify your email address before signing in. Check your inbox for the confirmation code.');
       }
       const aal = await getAal();
       if (aal.currentLevel === 'aal2') return { mode: 'ok', user };
 
       const factor = await getVerifiedTotp();
-      if (factor) {
-        const { data: challenge, error: challengeError } =
-          await client.auth.mfa.challenge({ factorId: factor.id });
-        if (challengeError) throw challengeError;
-        return { mode: 'challenge', user, factorId: factor.id, challengeId: challenge.id };
-      }
+      if (!factor) return { mode: 'ok', user };
 
-      // Remove abandoned unverified factors so a fresh QR can be generated.
-      const { data: listed, error: listError } = await client.auth.mfa.listFactors();
-      if (listError) throw listError;
-      for (const pending of listed.totp || []) {
-        if (pending.status !== 'verified') {
-          const { error: removeError } = await client.auth.mfa.unenroll({ factorId: pending.id });
-          if (removeError) throw removeError;
-        }
-      }
-      const { data: enrolled, error: enrollError } = await client.auth.mfa.enroll({
-        factorType: 'totp',
-        issuer: 'VJ CloudTech',
-        friendlyName: 'VJ CloudTech authenticator'
-      });
-      if (enrollError) throw enrollError;
-      return { mode: 'enrol', user, factorId: enrolled.id, qrCode: enrolled.totp.qr_code };
+      const { data: challenge, error: challengeError } =
+        await client.auth.mfa.challenge({ factorId: factor.id });
+      if (challengeError) throw challengeError;
+      return { mode: 'challenge', user, factorId: factor.id, challengeId: challenge.id };
     },
     async challengeFactor(factorId) {
       const { data, error } = await client.auth.mfa.challenge({ factorId });
