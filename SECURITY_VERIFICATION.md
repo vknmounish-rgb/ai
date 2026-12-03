@@ -21,6 +21,11 @@ Supabase project: `xjgdybwdjpnfqehsrofq`
 | Legacy visitor webhook | DISABLED | Frontend tracking removed and `api/notify.js` retired |
 | Contact form | CONFIGURED | Native form submission targets the requested Formspree endpoint |
 | Browser CSP | ADDED | CSP meta policy added to root HTML pages; not a replacement for HTTP response headers |
+| Profile avatar bucket | PASS | Private Supabase Storage bucket, 2 MB limit, JPG/PNG/WebP only |
+| Avatar access control | PASS | Storage RLS enabled with four authenticated per-user UID-folder policies |
+| Public avatar access | DENIED BY DESIGN | Bucket is private; signed URLs are issued for the signed-in user's own image |
+| Top-right account menu | ADDED | Secure login, account creation, profile upload, sign-out and AAL2-only admin link manager |
+| Public contact email | UPDATED | `vjcloudtech@vjct.co.uk` on the public contact points |
 
 ## Automated production/code scans
 
