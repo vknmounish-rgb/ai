@@ -195,6 +195,14 @@ document.addEventListener('DOMContentLoaded', async () => {
   await ensureAuth();
   initSiteTracking();
   initChatWidget();
+  const navLinks = document.querySelector('.nav-links');
+  if (navLinks && !navLinks.querySelector('[data-secure-login]')) {
+    const loginLink = document.createElement('a');
+    loginLink.href = 'login.html';
+    loginLink.textContent = 'Login';
+    loginLink.setAttribute('data-secure-login', '');
+    navLinks.appendChild(loginLink);
+  }
 
   document.querySelectorAll('[data-whatsapp-msg]').forEach((el) => {
     el.setAttribute('href', whatsappLink(el.dataset.whatsappMsg));
