@@ -47,3 +47,4 @@ jobs:
         with:
           target: https://vjct.co.uk
           fail_action: false
+          allow_issue_writing: false
