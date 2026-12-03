@@ -146,7 +146,6 @@ function whatsappLink(prefill) {
 
 document.addEventListener('DOMContentLoaded', async () => {
   await ensureAuth();
-  initSiteTracking();
   initChatWidget();
   const navLinks = document.querySelector('.nav-links');
   if (navLinks && !navLinks.querySelector('[data-secure-login]')) {
