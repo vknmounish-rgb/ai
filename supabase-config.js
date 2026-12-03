@@ -1,5 +1,4 @@
-// Supabase browser configuration.
-// Project URL and publishable/anon key are public client configuration, NOT secrets.
-// Never put a service_role key, database password, or SMTP password in this file.
-window.VJ_SUPABASE_URL = 'https://xjgdybwdjpnfqehsrofq.supabase.co/rest/v1/';
+// Public browser configuration for the VJ CloudTech Supabase project.
+// This key is intentionally publishable. Never add a service_role/secret key here.
+window.VJ_SUPABASE_URL = 'https://xjgdybwdjpnfqehsrofq.supabase.co';
 window.VJ_SUPABASE_ANON_KEY = 'sb_publishable_aKn5YLJHPcbgRk8YujDRgg_ZbfeK2w2';
