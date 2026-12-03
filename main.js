@@ -21,19 +21,10 @@ function loadScript(src) {
   });
 }
 
+// Authentication is intentionally not loaded from browser storage.
+// Secure sign-in/MFA must be implemented by a trusted server before it is enabled.
 async function ensureAuth() {
-  if (!window.VJAuth) {
-    const base = (document.querySelector('script[src*="main.js"]') || {}).src || '';
-    const authSrc = base.includes('/') ? base.replace(/main\.js.*$/, 'auth.js') : 'auth.js';
-    try {
-      await loadScript(authSrc);
-    } catch {
-      await loadScript('auth.js');
-    }
-  }
-  if (window.VJAuth && window.VJAuth.updateAuthUI) {
-    window.VJAuth.updateAuthUI();
-  }
+  return;
 }
 
 /** Ask for login only when the user tries an interactive action. */
