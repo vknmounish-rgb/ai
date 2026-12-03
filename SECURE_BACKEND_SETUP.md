@@ -1,50 +1,45 @@
 # VJ CloudTech secure login and private link storage
 
-The public site is hosted on GitHub Pages. GitHub Pages is static hosting; it cannot safely store passwords, verify MFA, or enforce private data access. This project therefore uses Supabase Auth + PostgreSQL Row Level Security as the trusted backend.
+The public website stays on GitHub Pages. Supabase project `xjgdybwdjpnfqehsrofq` is connected as the trusted auth/database backend in EU West.
 
-## Current state
+## Implemented and verified
 
-- The old browser-only password system has been disabled in `main.js`.
-- The obsolete localStorage authentication implementation has been removed.
-- Contact form uses the Formspree endpoint configured in `contact.html`.
-- No Supabase project has been provisioned or connected yet. Login, MFA and private storage are NOT active until the setup below is completed.
+- Supabase project is `ACTIVE_HEALTHY`.
+- Public frontend configuration contains the project URL and a Supabase publishable key only. No service-role key or database password is stored in GitHub.
+- Supabase Auth is used for password verification and session management; the site never creates or stores password hashes itself.
+- Login page guides users through TOTP enrollment on first sign-in, then challenges a verified TOTP factor on later sign-ins.
+- Supabase-managed sessions persist across devices independently; users sign in on each device.
+- The `private_links` table exists with RLS enabled.
+- The table has no `anon` SELECT or INSERT grants.
+- RLS policies require the exact administrator email, owner UID, and JWT assurance level `aal2`. A separate restrictive policy prevents later permissive policies widening access.
+- Public execution rights were revoked for `public.rls_auto_enable()`, a SECURITY DEFINER event-trigger function that the advisor had flagged as callable from the Data API.
+- The old browser-only `auth.js` implementation was deleted.
 
-## Provision the backend
+## Remaining owner setup
 
-1. Create a Supabase project on the Free plan at https://supabase.com/.
-2. In Authentication > Providers, enable Email. Require email confirmation.
-3. Enable multi-factor authentication and TOTP (authenticator app). Email OTP may be enabled as an additional factor if available for the project.
-4. Create the administrator account yourself using the address `vijaynellore@vjct.co.uk`. Set a NEW password; do not reuse a password that has been shared in a chat or committed to source.
-5. Turn on leaked-password protection if available and configure sensible rate limits / CAPTCHA for sign-in and recovery.
-6. Open SQL Editor and run `supabase/private-links.sql` from this repository. The policies bind access to the verified administrator email and require `aal2` (password + verified TOTP).
-7. In Project Settings > API, copy the Project URL and publishable/anon key. These are intended for browser use; NEVER put the service-role key or database password in this repository.
-8. Replace the two placeholder values in `supabase-config.js` with the Project URL and publishable/anon key, then commit the file. The publishable key is designed to be public; RLS is the security boundary.
-9. Configure the site's exact production URL and GitHub Pages URL in Authentication > URL Configuration, including allowed redirect URLs for sign-in, email confirmation and recovery.
-10. Visit `signup.html` to create standard accounts (if public signups are enabled), or invite users from Supabase Authentication. Verify the administrator email before enabling the admin page.
+1. In Supabase Authentication settings, enable Email sign-in and require email confirmation. Set minimum password length to 12 or higher, configure reasonable sign-in/sign-up/recovery rate limits, and set the allowed redirect URL `https://vjct.co.uk/login.html` (plus the GitHub Pages origin if also used).
+2. Visit `https://vjct.co.uk/signup.html` and create the administrator account `vijaynellore@vjct.co.uk`. Check its email and confirm it.
+3. Sign in at `https://vjct.co.uk/login.html`. On first sign-in the page prompts you to scan the authenticator QR and enter the current code. Store a backup authenticator separately.
+4. Test subsequent sign-in on another device. The user must complete a new TOTP challenge on that device.
+5. Create a normal test account, enroll its TOTP, and confirm it cannot enter `link-storage.html` or access `private_links`.
 
-## Required security behaviour for the frontend integration
+Supabase MFA TOTP is available through its Auth APIs. The public login flow performs enrollment and challenge; the database is the authoritative access-control boundary. If project-level MFA enforcement or other Auth controls are changed in the Dashboard later, re-run the checks below.
 
-- Use Supabase Auth only; never read or write passwords in localStorage, sessionStorage, cookies created by application JavaScript, or a custom client-side hash.
-- Use the official Supabase browser client with the Project URL and publishable/anon key. The publishable key is not a password; database RLS is the security boundary.
-- Require an enrolled and verified second factor. After password sign-in, if the session assurance level is not `aal2`, start the TOTP challenge and do not unlock protected routes until the challenge succeeds.
-- Protect the exclusive page using both a frontend check and the database RLS policy. The frontend check is for user experience only; RLS is authoritative.
-- Private link records are held in the `private_links` table. Only the configured administrator UUID with an `aal2` session can read, create, edit or delete them. Other accounts must receive no rows and no write access.
-- Do not store passwords in the links table. Validate all URLs and render labels/notes as text, never as HTML.
-- Use HTTPS only. Do not expose service-role keys, database passwords, SMTP credentials, or MFA recovery codes in GitHub Pages source.
+## Database migration
+
+`supabase/private-links.sql` is the re-runnable source of truth for the private link table and policies. It binds authorization to the verified email claim and AAL2. It intentionally does not rely on user-editable profile metadata.
 
 ## Security verification checklist
 
-Before enabling production sign-in, test:
-- Unauthenticated request to private_links is denied.
-- A normal authenticated user (including any other email) cannot select, insert, update or delete rows.
-- The administrator at AAL1 (password only) cannot access rows.
-- The administrator at AAL2 (password + enrolled and verified TOTP) can perform intended operations.
-- Expired/revoked sessions cannot access the table.
-- SQL injection strings in labels/notes are treated as plain text.
-- Invalid/non-HTTPS URLs are rejected.
-- Sign-in, signup and recovery are rate limited; MFA recovery is secured.
-- No secrets appear in repository history, browser bundles, source maps, logs or network responses.
+- [x] Private-links table exists and RLS is enabled.
+- [x] Anonymous database role has no SELECT or INSERT privilege on private_links.
+- [x] Policies require administrator email, owner UID, and AAL2.
+- [x] A restrictive policy duplicates the critical authorization gate to prevent permissive policy broadening.
+- [x] The flagged SECURITY DEFINER helper is no longer executable by anon/authenticated.
+- [x] No service-role key or database password has been written to repository source.
+- [ ] Administrator account created and email verified.
+- [ ] Admin authenticator enrolled and tested with a successful AAL2 sign-in.
+- [ ] A second, non-admin account tested and denied from the exclusive page and table.
+- [ ] Live website paths and browser flows verified from the deployed host.
 
-## Important limitation
-
-This repository change alone is not a penetration test or proof that the deployed site is secure. A real test requires the Supabase project to be configured and the live deployment to be available. Do not describe the site as penetration-tested until the checklist and an independent security assessment have been completed.
+The checks above are not a full independent penetration test. A live security assessment still requires the admin and normal-user accounts, browser testing, and HTTP testing against the deployed site.
