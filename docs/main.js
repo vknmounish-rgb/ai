@@ -1,7 +1,6 @@
 const SITE_CONFIG = {
-  email: 'VjCTl@outlook.com',
-  phoneInternational: '417563716225',
-  notifyWebhook: 'https://hooks.zapier.com/hooks/catch/26526447/ucfeqg8/',
+  email: 'vjct@vjct.co.uk',
+  phoneInternational: '447466310433',
   aiEndpoint: window.VJ_AI_ENDPOINT || '/api/vj-ai'
 };
 
@@ -22,21 +21,10 @@ function loadScript(src) {
   });
 }
 
-async function ensureAuth() {
-  if (!window.VJAuth) {
-    const base = (document.querySelector('script[src*="main.js"]') || {}).src || '';
-    const authSrc = base.includes('/') ? base.replace(/main\.js.*$/, 'auth.js') : 'auth.js';
-    try {
-      await loadScript(authSrc);
-    } catch {
-      await loadScript('auth.js');
-    }
-  }
-  if (window.VJAuth && window.VJAuth.updateAuthUI) {
-    window.VJAuth.updateAuthUI();
-  }
-}
+// Supabase Auth handles account credentials and browser sessions.
+async function ensureAuth() { return true; }
 
+/** Ask for login only when the user tries an interactive action. */
 async function requireLoginForAction() {
   await ensureAuth();
   if (!window.VJAuth) return true;
@@ -44,7 +32,7 @@ async function requireLoginForAction() {
 }
 
 function pingZapierWebhook() {
-  fetch('https://hooks.zapier.com/hooks/catch/26526447/ucfeqg8/').catch(() => {});
+  // No third-party webhook is called from the public browser.
 }
 
 async function fetchWithTimeout(url, options, timeoutMs = 15000) {
@@ -58,7 +46,8 @@ async function fetchWithTimeout(url, options, timeoutMs = 15000) {
 }
 
 async function sendNotification(eventType, payload = {}) {
-  if (!SITE_CONFIG.notifyWebhook) return;
+  // External tracking notifications are disabled; do not forward visitor messages or contact data to a public webhook.
+  return;
   const body = {
     eventType,
     page: location.pathname,
@@ -73,7 +62,9 @@ async function sendNotification(eventType, payload = {}) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body)
     });
-  } catch (_) {}
+  } catch (_) {
+    // silent fail for static hosting
+  }
 }
 
 function initSiteTracking() {
@@ -117,9 +108,6 @@ function seedWelcome(bodyEl) {
 async function sendMessage(vjInput, vjBody) {
   const message = vjInput.value.trim();
   if (!message) return;
-
-  const allowed = await requireLoginForAction();
-  if (!allowed) return;
 
   appendMessage(message, 'user', vjBody);
   vjInput.value = '';
@@ -198,24 +186,19 @@ function whatsappLink(prefill) {
 
 document.addEventListener('DOMContentLoaded', async () => {
   await ensureAuth();
-  pingZapierWebhook();
   initSiteTracking();
   initChatWidget();
+  const navLinks = document.querySelector('.nav-links');
+  if (navLinks && !navLinks.querySelector('[data-secure-login]')) {
+    const loginLink = document.createElement('a');
+    loginLink.href = 'login.html';
+    loginLink.textContent = 'Login';
+    loginLink.setAttribute('data-secure-login', '');
+    navLinks.appendChild(loginLink);
+  }
 
   document.querySelectorAll('[data-whatsapp-msg]').forEach((el) => {
     el.setAttribute('href', whatsappLink(el.dataset.whatsappMsg));
   });
 
-  const form = document.getElementById('contactForm');
-  if (form) {
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const allowed = await requireLoginForAction();
-      if (!allowed) return;
-      const data = Object.fromEntries(new FormData(form).entries());
-      await sendNotification('contact_form_submit', data);
-      alert('Thank you. Your consultation request has been sent. We will contact you shortly.');
-      form.reset();
-    });
-  }
 });
