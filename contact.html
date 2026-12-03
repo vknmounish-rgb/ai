@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; frame-src 'none'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: https://images.unsplash.com; connect-src 'self' https://xjgdybwdjpnfqehsrofq.supabase.co wss://xjgdybwdjpnfqehsrofq.supabase.co; form-action 'self' https://formspree.io; upgrade-insecure-requests">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; frame-src 'none'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: https://images.unsplash.com https://xjgdybwdjpnfqehsrofq.supabase.co; connect-src 'self' https://xjgdybwdjpnfqehsrofq.supabase.co wss://xjgdybwdjpnfqehsrofq.supabase.co; form-action 'self' https://formspree.io; upgrade-insecure-requests">
 <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -24,7 +24,7 @@
           <img src="https://images.unsplash.com/photo-1488190211105-8b0e65b80b4e?auto=format&fit=crop&w=1200&q=80" alt="Contact">
           <div class="content">
             <h3>Direct contact</h3>
-            <p><strong>Email:</strong> <a href="mailto:vjct@vjct.co.uk">vjct@vjct.co.uk</a><br>
+            <p><strong>Email:</strong> <a href="mailto:vjcloudtech@vjct.co.uk">vjcloudtech@vjct.co.uk</a><br>
             <strong>Phone:</strong> <a href="tel:+447466310433">+44 7466310433</a></p>
             <p>For a quick response, you can also message us on WhatsApp.</p>
             <a class="btn" data-whatsapp-msg="Hello VJ CloudTech, I would like to discuss IT or SAP support." target="_blank" rel="noopener">Open WhatsApp</a>
@@ -46,6 +46,10 @@
   </section>
 
   <footer class="footer">© 2026 VJ CloudTech.</footer>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script>
+  <script src="supabase-config.js"></script>
+  <script src="supabase-auth.js"></script>
+  <script src="profile-menu.js"></script>
   <script src="main.js"></script>
 </body>
 </html>
