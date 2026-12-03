@@ -14,6 +14,9 @@ The public website stays on GitHub Pages. Supabase project `xjgdybwdjpnfqehsrofq
 - RLS policies require the exact administrator email, owner UID, and JWT assurance level `aal2`. A separate restrictive policy prevents later permissive policies widening access.
 - Public execution rights were revoked for `public.rls_auto_enable()`, a SECURITY DEFINER event-trigger function that the advisor had flagged as callable from the Data API.
 - The old browser-only `auth.js` implementation was deleted.
+- The top-right account menu provides sign-in with MFA, account creation, profile-picture upload, and an admin-only private link manager.
+- Profile pictures use the private `profile-avatars` Supabase Storage bucket, are limited to 2 MB JPG/PNG/WebP, and are restricted by Storage RLS to the signed-in user's own UID folder.
+- Public company contact email is `vjcloudtech@vjct.co.uk`.
 
 ## Remaining owner setup
 
@@ -29,6 +32,8 @@ Supabase MFA TOTP is available through its Auth APIs. The public login flow perf
 
 `supabase/private-links.sql` is the re-runnable source of truth for the private link table and policies. It binds authorization to the verified email claim and AAL2. It intentionally does not rely on user-editable profile metadata.
 
+`supabase/profile-avatars.sql` creates the private avatar bucket and per-user Storage policies. Profile picture paths are saved in Supabase Auth user metadata; the actual image files remain private and are displayed with short-lived signed URLs.
+
 ## Security verification checklist
 
 - [x] Private-links table exists and RLS is enabled.
@@ -37,6 +42,8 @@ Supabase MFA TOTP is available through its Auth APIs. The public login flow perf
 - [x] A restrictive policy duplicates the critical authorization gate to prevent permissive policy broadening.
 - [x] The flagged SECURITY DEFINER helper is no longer executable by anon/authenticated.
 - [x] No service-role key or database password has been written to repository source.
+- [x] Private profile-avatar bucket created and Storage RLS policies applied.
+- [x] Public pages include the top-right account menu and profile picture upload.
 - [ ] Administrator account created and email verified.
 - [ ] Admin authenticator enrolled and tested with a successful AAL2 sign-in.
 - [ ] A second, non-admin account tested and denied from the exclusive page and table.
