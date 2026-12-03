@@ -1,8 +1,6 @@
--- VJ CloudTech private link storage (Supabase PostgreSQL)
--- IMPORTANT: Replace ADMIN_USER_UUID with the UUID of the verified
--- vijaynellore@vjct.co.uk account created in Supabase Auth before running.
--- Do not use an email address or password as an authorization secret.
-
+-- VJ Cloud Tech private link storage
+-- This policy is intentionally restricted to the exact admin email and MFA assurance level.
+-- Confirm the admin email is verified and enable TOTP MFA in Supabase Auth first.
 create table if not exists public.private_links (
   id uuid primary key default gen_random_uuid(),
   owner_id uuid not null references auth.users(id) on delete cascade,
@@ -12,47 +10,19 @@ create table if not exists public.private_links (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
-
 alter table public.private_links enable row level security;
-
--- Deny all access unless the request is authenticated as the one admin
--- account AND the session has completed the second authentication factor.
-create policy "Only admin with MFA can read private links"
-on public.private_links for select to authenticated
-using (
-  auth.uid() = 'ADMIN_USER_UUID'::uuid
-  and (auth.jwt()->>'aal') = 'aal2'
-);
-
-create policy "Only admin with MFA can add private links"
-on public.private_links for insert to authenticated
-with check (
-  auth.uid() = 'ADMIN_USER_UUID'::uuid
-  and owner_id = auth.uid()
-  and (auth.jwt()->>'aal') = 'aal2'
-);
-
-create policy "Only admin with MFA can update private links"
-on public.private_links for update to authenticated
-using (
-  auth.uid() = 'ADMIN_USER_UUID'::uuid
-  and owner_id = auth.uid()
-  and (auth.jwt()->>'aal') = 'aal2'
-)
-with check (
-  auth.uid() = 'ADMIN_USER_UUID'::uuid
-  and owner_id = auth.uid()
-  and (auth.jwt()->>'aal') = 'aal2'
-);
-
-create policy "Only admin with MFA can delete private links"
-on public.private_links for delete to authenticated
-using (
-  auth.uid() = 'ADMIN_USER_UUID'::uuid
-  and owner_id = auth.uid()
-  and (auth.jwt()->>'aal') = 'aal2'
-);
-
--- Ensure the anonymous role has no direct table privileges.
+drop policy if exists "Only admin with MFA can read private links" on public.private_links;
+drop policy if exists "Only admin with MFA can add private links" on public.private_links;
+drop policy if exists "Only admin with MFA can update private links" on public.private_links;
+drop policy if exists "Only admin with MFA can delete private links" on public.private_links;
+create policy "Only admin with MFA can read private links" on public.private_links for select to authenticated
+using (lower(coalesce(auth.jwt()->>'email','')) = 'vijaynellore@vjct.co.uk' and auth.jwt()->>'aal' = 'aal2');
+create policy "Only admin with MFA can add private links" on public.private_links for insert to authenticated
+with check (lower(coalesce(auth.jwt()->>'email','')) = 'vijaynellore@vjct.co.uk' and owner_id = auth.uid() and auth.jwt()->>'aal' = 'aal2');
+create policy "Only admin with MFA can update private links" on public.private_links for update to authenticated
+using (lower(coalesce(auth.jwt()->>'email','')) = 'vijaynellore@vjct.co.uk' and owner_id = auth.uid() and auth.jwt()->>'aal' = 'aal2')
+with check (lower(coalesce(auth.jwt()->>'email','')) = 'vijaynellore@vjct.co.uk' and owner_id = auth.uid() and auth.jwt()->>'aal' = 'aal2');
+create policy "Only admin with MFA can delete private links" on public.private_links for delete to authenticated
+using (lower(coalesce(auth.jwt()->>'email','')) = 'vijaynellore@vjct.co.uk' and owner_id = auth.uid() and auth.jwt()->>'aal' = 'aal2');
 revoke all on public.private_links from anon;
 grant select, insert, update, delete on public.private_links to authenticated;
