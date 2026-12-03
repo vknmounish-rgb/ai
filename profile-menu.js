@@ -54,13 +54,15 @@
 
   async function renderUser(user) {
     status.textContent = '';
+    const defaultIcon = '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="3.5"></circle><path d="M4.8 20c.7-3.4 3.3-5.2 7.2-5.2s6.5 1.8 7.2 5.2"></path></svg>';
+    avatar.hidden = false;
+    avatar.innerHTML = defaultIcon;
+    image.hidden = true;
+
     if (!user) {
       email.textContent = 'Not signed in';
       label.textContent = 'Account';
       button.classList.remove('is-logged-in');
-      avatar.hidden = false;
-      avatar.innerHTML = '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="3.5"></circle><path d="M4.8 20c.7-3.4 3.3-5.2 7.2-5.2s6.5 1.8 7.2 5.2"></path></svg>';
-      image.hidden = true;
       uploadLabel.hidden = true;
       signOut.hidden = true;
       adminLink.hidden = true;
@@ -71,7 +73,6 @@
     email.textContent = user.email || 'Signed in';
     label.textContent = 'My account';
     button.classList.add('is-logged-in');
-    avatar.hidden = true;
     uploadLabel.hidden = false;
     signOut.hidden = false;
 
@@ -82,12 +83,8 @@
         image.src = data.signedUrl;
         image.hidden = false;
         avatar.innerHTML = '<img src="' + data.signedUrl + '" alt="" aria-hidden="true">';
-        avatar.hidden = false;
-      } else {
-      image.hidden = true;
-      avatar.innerHTML = '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="3.5"></circle><path d="M4.8 20c.7-3.4 3.3-5.2 7.2-5.2s6.5 1.8 7.2 5.2"></path></svg>';
+      }
     }
-    } else image.hidden = true;
 
     let isAdminAal2 = false;
     if (userEmail === ADMIN_EMAIL) {
