@@ -8,21 +8,18 @@
 .auth-card{max-width:520px;margin:50px auto;padding:28px;background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow)}
 .auth-card label{display:block;margin:14px 0 6px;font-weight:600}
 .auth-card input{width:100%;padding:12px;border:1px solid #c7d8f7;border-radius:9px;font:inherit}
-.auth-card button{margin-top:18px}
-.auth-status{min-height:24px;color:#9b2525;margin-top:14px}
-#qrImage{display:block;max-width:220px;width:100%;margin:20px auto;background:#fff}
+.auth-card button{margin-top:18px}.auth-status{min-height:24px;color:#9b2525;margin-top:14px}
 </style></head><body><main class="auth-card">
 <a href="/">← VJ CloudTech</a><h1>Secure account login</h1>
-<p>Sign in from any device. Every account must complete authenticator verification.</p>
+<p>Sign in with your email and password. An authenticator code is requested only if you have connected an authenticator to your account.</p>
 <form id="loginForm">
 <label for="email">Email</label><input id="email" type="email" autocomplete="username" required>
 <label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required>
 <button id="signInButton" class="btn" type="submit">Sign in</button>
 </form>
 <section id="mfaStep" hidden>
-<h2 id="mfaTitle">Two-step verification</h2><p id="mfaInstructions">Enter the current code from your authenticator app.</p>
-<img id="qrImage" alt="Authenticator QR code" hidden>
-<label for="otp">Verification code</label><input id="otp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,8}" maxlength="8" placeholder="6-digit code">
+<h2>Two-step verification</h2><p>Open your authenticator app and enter its current code.</p>
+<label for="otp">Authenticator code</label><input id="otp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,8}" maxlength="8" placeholder="6-digit code">
 <button id="verifyButton" class="btn" type="button">Verify and continue</button>
 </section>
 <p id="status" class="auth-status" role="status" aria-live="polite"></p>
@@ -33,10 +30,9 @@
 <script>
 (() => {
  let pending=null;
- const form=document.getElementById('loginForm'), step=document.getElementById('mfaStep');
- const status=document.getElementById('status'), button=document.getElementById('signInButton');
- const qr=document.getElementById('qrImage'), title=document.getElementById('mfaTitle');
- const instructions=document.getElementById('mfaInstructions'), otp=document.getElementById('otp');
+ const form=document.getElementById('loginForm'),step=document.getElementById('mfaStep');
+ const status=document.getElementById('status'),button=document.getElementById('signInButton');
+ const otp=document.getElementById('otp');
  function showError(error){status.textContent=error?.message||String(error);}
  function nextPage(user){location.replace((user?.email||'').toLowerCase()===VJSecureAuth.ADMIN_EMAIL?'link-storage.html':'index.html');}
  form.addEventListener('submit',async event=>{
@@ -44,29 +40,16 @@
   try{
    if(!window.VJSecureAuth)throw new Error(window.vjAuthError||'Secure login is unavailable.');
    pending=await VJSecureAuth.startSignIn(document.getElementById('email').value,document.getElementById('password').value);
-   form.hidden=true;step.hidden=false;
    if(pending.mode==='ok'){nextPage(pending.user);return;}
-   if(pending.mode==='challenge'){
-    title.textContent='Two-step verification';
-    instructions.textContent='Open your authenticator app and enter the current code.';
-    qr.hidden=true;
-   }else{
-    title.textContent='Set up two-step verification';
-    instructions.textContent='Scan this QR code with an authenticator app. Then enter the code it generates. Keep the authenticator private.';
-    qr.src=pending.qrCode;
-    qr.hidden=false;
-   }
-   otp.focus();status.textContent='';
+   form.hidden=true;step.hidden=false;otp.focus();status.textContent='';
   }catch(error){showError(error);button.disabled=false;}
  });
  document.getElementById('verifyButton').addEventListener('click',async()=>{
   const verify=document.getElementById('verifyButton');verify.disabled=true;status.textContent='Verifying code…';
   try{
    if(!pending)throw new Error('Your sign-in step expired. Please sign in again.');
-   let challengeId=pending.challengeId;
-   if(pending.mode==='enrol')challengeId=await VJSecureAuth.challengeFactor(pending.factorId);
-   const result=await VJSecureAuth.verifyCode(pending.factorId,challengeId,otp.value);
-   const user=result.data?.user||pending.user;nextPage(user);
+   await VJSecureAuth.verifyCode(pending.factorId,pending.challengeId,otp.value);
+   nextPage(pending.user);
   }catch(error){showError(error);verify.disabled=false;otp.select();}
  });
 })();
