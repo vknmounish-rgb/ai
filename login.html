@@ -1,5 +1,70 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Secure Login | VJ CloudTech</title><link rel="stylesheet" href="shared.css"></head><body><div class="container" style="max-width:520px;padding:60px 0"><a href="/">← VJ CloudTech</a><h1>Secure account login</h1><p>Sign in with your email and password. Two-step verification is required for protected access.</p><p><a href="signup.html">Create a user account</a></p><form id="login" class="card" style="padding:24px"><label>Email</label><input id="email" type="email" autocomplete="username" required style="width:100%;padding:12px;margin:8px 0 16px"><label>Password</label><input id="password" type="password" autocomplete="current-password" required style="width:100%;padding:12px;margin:8px 0 16px"><button class="btn" type="submit">Sign in</button><p id="status" role="status"></p></form><section class="card" style="padding:24px;margin-top:20px"><h2>Set up authenticator</h2><p>After signing in to your account, enrol an authenticator app to enable two-step verification.</p><button id="enrol" class="btn-outline" type="button">Enrol authenticator</button><p id="mfaStatus" role="status"></p></section></div><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1"></script><script src="supabase-config.js"></script><script src="supabase-auth.js"></script><script>
-const statusEl=document.getElementById('status');
-document.getElementById('login').addEventListener('submit',async e=>{e.preventDefault();statusEl.textContent='Signing in…';try{if(!window.VJSecureAuth)throw new Error(window.vjAuthError||'Authentication is unavailable.');const signedIn=await VJSecureAuth.signIn(document.getElementById('email').value,document.getElementById('password').value);const account=(signedIn.user?.email||'').toLowerCase();location.href=account===VJSecureAuth.ADMIN_EMAIL?'link-storage.html':'/';}catch(err){statusEl.textContent=err.message;}});
-document.getElementById('enrol').addEventListener('click',async()=>{const el=document.getElementById('mfaStatus');try{if(!window.VJSecureAuth)throw new Error(window.vjAuthError||'Authentication is unavailable.');await VJSecureAuth.enrollTotp();el.textContent='Authenticator verified successfully. Sign out and sign in again to test the second step.';}catch(err){el.textContent=err.message;}});
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Secure Login | VJ CloudTech</title><link rel="stylesheet" href="shared.css">
+<style>
+.auth-card{max-width:520px;margin:50px auto;padding:28px;background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow)}
+.auth-card label{display:block;margin:14px 0 6px;font-weight:600}
+.auth-card input{width:100%;padding:12px;border:1px solid #c7d8f7;border-radius:9px;font:inherit}
+.auth-card button{margin-top:18px}
+.auth-status{min-height:24px;color:#9b2525;margin-top:14px}
+#qrImage{display:block;max-width:220px;width:100%;margin:20px auto;background:#fff}
+</style></head><body><main class="auth-card">
+<a href="/">← VJ CloudTech</a><h1>Secure account login</h1>
+<p>Sign in from any device. Every account must complete authenticator verification.</p>
+<form id="loginForm">
+<label for="email">Email</label><input id="email" type="email" autocomplete="username" required>
+<label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required>
+<button id="signInButton" class="btn" type="submit">Sign in</button>
+</form>
+<section id="mfaStep" hidden>
+<h2 id="mfaTitle">Two-step verification</h2><p id="mfaInstructions">Enter the current code from your authenticator app.</p>
+<img id="qrImage" alt="Authenticator QR code" hidden>
+<label for="otp">Verification code</label><input id="otp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,8}" maxlength="8" placeholder="6-digit code">
+<button id="verifyButton" class="btn" type="button">Verify and continue</button>
+</section>
+<p id="status" class="auth-status" role="status" aria-live="polite"></p>
+<p><a href="signup.html">Create an account</a> · <a href="contact.html">Contact VJ CloudTech</a></p>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script>
+<script src="supabase-config.js"></script><script src="supabase-auth.js"></script>
+<script>
+(() => {
+ let pending=null;
+ const form=document.getElementById('loginForm'), step=document.getElementById('mfaStep');
+ const status=document.getElementById('status'), button=document.getElementById('signInButton');
+ const qr=document.getElementById('qrImage'), title=document.getElementById('mfaTitle');
+ const instructions=document.getElementById('mfaInstructions'), otp=document.getElementById('otp');
+ function showError(error){status.textContent=error?.message||String(error);}
+ function nextPage(user){location.replace((user?.email||'').toLowerCase()===VJSecureAuth.ADMIN_EMAIL?'link-storage.html':'index.html');}
+ form.addEventListener('submit',async event=>{
+  event.preventDefault();status.textContent='Checking your account…';button.disabled=true;
+  try{
+   if(!window.VJSecureAuth)throw new Error(window.vjAuthError||'Secure login is unavailable.');
+   pending=await VJSecureAuth.startSignIn(document.getElementById('email').value,document.getElementById('password').value);
+   form.hidden=true;step.hidden=false;
+   if(pending.mode==='ok'){nextPage(pending.user);return;}
+   if(pending.mode==='challenge'){
+    title.textContent='Two-step verification';
+    instructions.textContent='Open your authenticator app and enter the current code.';
+    qr.hidden=true;
+   }else{
+    title.textContent='Set up two-step verification';
+    instructions.textContent='Scan this QR code with an authenticator app. Then enter the code it generates. Keep the authenticator private.';
+    qr.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(pending.qrCode);
+    qr.hidden=false;
+   }
+   otp.focus();status.textContent='';
+  }catch(error){showError(error);button.disabled=false;}
+ });
+ document.getElementById('verifyButton').addEventListener('click',async()=>{
+  const verify=document.getElementById('verifyButton');verify.disabled=true;status.textContent='Verifying code…';
+  try{
+   if(!pending)throw new Error('Your sign-in step expired. Please sign in again.');
+   let challengeId=pending.challengeId;
+   if(pending.mode==='enrol')challengeId=await VJSecureAuth.challengeFactor(pending.factorId);
+   const result=await VJSecureAuth.verifyCode(pending.factorId,challengeId,otp.value);
+   const user=result.data?.user||pending.user;nextPage(user);
+  }catch(error){showError(error);verify.disabled=false;otp.select();}
+ });
+})();
 </script></body></html>
