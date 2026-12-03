@@ -3,21 +3,96 @@
 <meta name="robots" content="noindex,nofollow">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; frame-src 'none'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: https://images.unsplash.com; connect-src 'self' https://xjgdybwdjpnfqehsrofq.supabase.co wss://xjgdybwdjpnfqehsrofq.supabase.co; form-action 'self' https://formspree.io; upgrade-insecure-requests">
 <meta name="referrer" content="strict-origin-when-cross-origin"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Create Account | VJ CloudTech</title><link rel="stylesheet" href="shared.css">
-<style>.auth-card{max-width:520px;margin:50px auto;padding:28px;background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow)}.auth-card label{display:block;margin:14px 0 6px;font-weight:600}.auth-card input{width:100%;padding:12px;border:1px solid #c7d8f7;border-radius:9px;font:inherit}.auth-status{min-height:24px;margin-top:14px}</style></head>
+<style>
+.auth-card{max-width:520px;margin:50px auto;padding:28px;background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow)}
+.auth-card label{display:block;margin:14px 0 6px;font-weight:600}
+.auth-card input{width:100%;padding:12px;border:1px solid #c7d8f7;border-radius:9px;font:inherit}
+.auth-card button{margin:12px 8px 0 0}.auth-status{min-height:24px;margin-top:14px}
+#qrImage{display:block;max-width:220px;width:100%;margin:18px auto;background:#fff}
+.panel{margin-top:22px;padding-top:18px;border-top:1px solid var(--line)}
+</style></head>
 <body><main class="auth-card"><a href="/">← VJ CloudTech</a><h1>Create an account</h1>
-<p>Use an email address you can access. Verify your email before signing in. Two-step authenticator verification is required.</p>
-<form id="signupForm"><label for="email">Email</label><input id="email" type="email" autocomplete="email" required>
+<p>Create your password, confirm your email with a one-time code, then choose whether to connect an authenticator app. Authenticator setup is optional.</p>
+<form id="signupForm">
+<label for="email">Email</label><input id="email" type="email" autocomplete="email" required>
 <label for="password">Password</label><input id="password" type="password" minlength="12" autocomplete="new-password" required>
-<button id="signupButton" class="btn" type="submit">Create account</button></form>
-<p id="status" class="auth-status" role="status" aria-live="polite"></p><p><a href="login.html">Already registered? Sign in</a></p></main>
+<label for="confirmPassword">Confirm password</label><input id="confirmPassword" type="password" minlength="12" autocomplete="new-password" required>
+<button id="signupButton" class="btn" type="submit">Create account</button>
+</form>
+<section id="emailStep" class="panel" hidden>
+<h2>Confirm your email</h2><p>Enter the one-time code sent to <strong id="emailLabel"></strong>.</p>
+<label for="emailOtp">Email confirmation code</label><input id="emailOtp" inputmode="numeric" autocomplete="one-time-code" maxlength="8" pattern="[0-9]{6,8}" placeholder="Enter code">
+<button id="confirmButton" class="btn" type="button">Confirm email</button>
+<button id="resendButton" type="button">Resend code</button>
+</section>
+<section id="authStep" class="panel" hidden>
+<h2>Connect an authenticator? (Optional)</h2>
+<p>You can connect Google Authenticator, Microsoft Authenticator, Authy or another TOTP app now, or skip this and do it later. If enabled, you will need its code when signing in.</p>
+<button id="setupButton" class="btn" type="button">Connect authenticator</button>
+<button id="skipButton" type="button">Skip for now</button>
+<div id="totpSetup" hidden>
+<img id="qrImage" alt="QR code to add VJ CloudTech to your authenticator">
+<p>If you cannot scan the QR code, use this setup key in your authenticator:</p>
+<p id="secretText" style="overflow-wrap:anywhere;font-weight:700"></p>
+<label for="totpOtp">Enter the code from your authenticator</label><input id="totpOtp" inputmode="numeric" autocomplete="one-time-code" maxlength="8" pattern="[0-9]{6,8}" placeholder="6-digit code">
+<button id="verifyTotpButton" class="btn" type="button">Verify and enable</button>
+</div>
+</section>
+<p id="status" class="auth-status" role="status" aria-live="polite"></p>
+<p><a href="login.html">Already registered? Sign in</a></p></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script><script src="supabase-config.js"></script><script src="supabase-auth.js"></script>
 <script>
-document.getElementById('signupForm').addEventListener('submit',async event=>{
- event.preventDefault();const status=document.getElementById('status'),button=document.getElementById('signupButton');button.disabled=true;status.textContent='Creating account…';
- try{if(!window.vjSupabase)throw new Error(window.vjAuthError||'Supabase is not configured.');
- const email=document.getElementById('email').value.trim();const password=document.getElementById('password').value;if(password.length<12)throw new Error('Use at least 12 characters for your password.');const {data,error}=await vjSupabase.auth.signUp({email,password,options:{emailRedirectTo:window.location.origin+'/login.html'}});
- if(error)throw error;
- status.textContent=data.session?'Account created. Continue to sign in and set up two-step verification.':'Account created. Check your email to confirm it, then sign in and set up two-step verification.';
- }catch(error){status.textContent=error.message;button.disabled=false;}
-});
+(() => {
+ const $=id=>document.getElementById(id), form=$('signupForm'), status=$('status');
+ let email='', factorId=null;
+ function message(text){status.textContent=text;}
+ function goHome(){location.replace('index.html');}
+ form.addEventListener('submit',async event=>{
+  event.preventDefault();const button=$('signupButton');button.disabled=true;
+  try{
+   if(!window.vjSupabase)throw new Error(window.vjAuthError||'Supabase is not configured.');
+   email=$('email').value.trim();const password=$('password').value,confirm=$('confirmPassword').value;
+   if(password.length<12)throw new Error('Use at least 12 characters for your password.');
+   if(password!==confirm)throw new Error('The passwords do not match. Please enter them again.');
+   message('Creating your account and sending a confirmation code…');
+   const {data,error}=await vjSupabase.auth.signUp({email,password,options:{emailRedirectTo:location.origin+'/login.html'}});
+   if(error)throw error;
+   if(data.session){$('signupForm').hidden=true;$('authStep').hidden=false;message('Account created and email confirmed.');}
+   else{$('signupForm').hidden=true;$('emailStep').hidden=false;$('emailLabel').textContent=email;message('Check your inbox for the confirmation code.');}
+  }catch(error){message(error.message);button.disabled=false;}
+ });
+ $('confirmButton').addEventListener('click',async()=>{
+  const button=$('confirmButton');button.disabled=true;
+  try{
+   const token=$('emailOtp').value.trim();if(!/^\d{6,8}$/.test(token))throw new Error('Enter the email code (6–8 digits).');
+   const {data,error}=await vjSupabase.auth.verifyOtp({email,token,type:'signup'});if(error)throw error;
+   if(!data.session)throw new Error('Email confirmed, but no session was created. Please sign in.');
+   $('emailStep').hidden=true;$('authStep').hidden=false;message('Email confirmed. Choose whether to connect an authenticator.');
+  }catch(error){message(error.message);button.disabled=false;}
+ });
+ $('resendButton').addEventListener('click',async()=>{
+  const button=$('resendButton');button.disabled=true;
+  try{const {error}=await vjSupabase.auth.resend({type:'signup',email});if(error)throw error;message('A new confirmation code has been requested. Check your inbox.');}
+  catch(error){message(error.message);}finally{button.disabled=false;}
+ });
+ $('setupButton').addEventListener('click',async()=>{
+  const button=$('setupButton');button.disabled=true;
+  try{
+   const {data,error}=await vjSupabase.auth.mfa.enroll({factorType:'totp',issuer:'VJ CloudTech',friendlyName:'VJ CloudTech authenticator'});
+   if(error)throw error;factorId=data.id;$('qrImage').src=data.totp.qr_code;$('secretText').textContent=data.totp.secret;$('totpSetup').hidden=false;message('Scan the QR code, then enter the code shown in your authenticator app.');
+  }catch(error){message(error.message);button.disabled=false;}
+ });
+ $('verifyTotpButton').addEventListener('click',async()=>{
+  const button=$('verifyTotpButton');button.disabled=true;
+  try{
+   const {data:challenge,error:challengeError}=await vjSupabase.auth.mfa.challenge({factorId});if(challengeError)throw challengeError;
+   const code=$('totpOtp').value.trim();if(!/^\d{6,8}$/.test(code))throw new Error('Enter the current code from your authenticator app.');
+   const {error}=await vjSupabase.auth.mfa.verify({factorId,challengeId:challenge.id,code});if(error)throw error;
+   const {data:aal,error:aalError}=await vjSupabase.auth.mfa.getAuthenticatorAssuranceLevel();if(aalError)throw aalError;
+   if(aal.currentLevel!=='aal2')throw new Error('The authenticator was not verified. Please try again.');
+   message('Authenticator connected and verified. Your account is ready.');goHome();
+  }catch(error){message(error.message);button.disabled=false;}
+ });
+ $('skipButton').addEventListener('click',()=>{message('Authenticator setup skipped. You can connect one later from your account security settings.');goHome();});
+})();
 </script></body></html>
