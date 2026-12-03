@@ -16,10 +16,11 @@ The public site is hosted on GitHub Pages. GitHub Pages is static hosting; it ca
 3. Enable multi-factor authentication and TOTP (authenticator app). Email OTP may be enabled as an additional factor if available for the project.
 4. Create the administrator account yourself using the address `vijaynellore@vjct.co.uk`. Set a NEW password; do not reuse a password that has been shared in a chat or committed to source.
 5. Turn on leaked-password protection if available and configure sensible rate limits / CAPTCHA for sign-in and recovery.
-6. Copy the administrator user's UUID from Authentication > Users.
-7. Open SQL Editor, replace the literal `ADMIN_USER_UUID` in `supabase/private-links.sql` with that UUID (keep the single quotes), then run the SQL.
-8. In Project Settings > API, copy the Project URL and publishable/anon key. These are intended for browser use; NEVER put the service-role key or database password in this repository.
+6. Open SQL Editor and run `supabase/private-links.sql` from this repository. The policies bind access to the verified administrator email and require `aal2` (password + verified TOTP).
+7. In Project Settings > API, copy the Project URL and publishable/anon key. These are intended for browser use; NEVER put the service-role key or database password in this repository.
+8. Replace the two placeholder values in `supabase-config.js` with the Project URL and publishable/anon key, then commit the file. The publishable key is designed to be public; RLS is the security boundary.
 9. Configure the site's exact production URL and GitHub Pages URL in Authentication > URL Configuration, including allowed redirect URLs for sign-in, email confirmation and recovery.
+10. Visit `signup.html` to create standard accounts (if public signups are enabled), or invite users from Supabase Authentication. Verify the administrator email before enabling the admin page.
 
 ## Required security behaviour for the frontend integration
 
