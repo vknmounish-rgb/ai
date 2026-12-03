@@ -24,17 +24,6 @@ function loadScript(src) {
 // Supabase Auth handles account credentials and browser sessions.
 async function ensureAuth() { return true; }
 
-/** Ask for login only when the user tries an interactive action. */
-async function requireLoginForAction() {
-  await ensureAuth();
-  if (!window.VJAuth) return true;
-  return window.VJAuth.requireAuth();
-}
-
-function pingZapierWebhook() {
-  // No third-party webhook is called from the public browser.
-}
-
 async function fetchWithTimeout(url, options, timeoutMs = 15000) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -43,35 +32,6 @@ async function fetchWithTimeout(url, options, timeoutMs = 15000) {
   } finally {
     clearTimeout(timer);
   }
-}
-
-async function sendNotification(eventType, payload = {}) {
-  // External tracking notifications are disabled; do not forward visitor messages or contact data to a public webhook.
-  return;
-  const body = {
-    eventType,
-    page: location.pathname,
-    timestamp: new Date().toISOString(),
-    user: (window.VJAuth && window.VJAuth.currentUser && window.VJAuth.currentUser()) || '',
-    ...payload
-  };
-
-  try {
-    await fetch(SITE_CONFIG.notifyWebhook, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body)
-    });
-  } catch (_) {
-    // silent fail for static hosting
-  }
-}
-
-function initSiteTracking() {
-  sendNotification('visitor_open', {
-    userAgent: navigator.userAgent,
-    referrer: document.referrer || 'direct'
-  });
 }
 
 function appendMessage(text, role, bodyEl) {
