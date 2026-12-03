@@ -4,27 +4,39 @@ Date: 3 December 2026
 Repository: `vknmounish-rgb/ai`, branch `main`
 Supabase project: `xjgdybwdjpnfqehsrofq`
 
-## Checks completed
+## Confirmed configuration and database checks
 
 | Check | Result | Evidence |
 |---|---|---|
-| Supabase project health | PASS | Project reports `ACTIVE_HEALTHY` |
-| `private_links` table exists | PASS | Table introspection |
-| Row Level Security | PASS | Table reports RLS enabled |
-| Anonymous SELECT privilege | PASS | SQL privilege check returned false |
-| Anonymous INSERT privilege | PASS | SQL privilege check returned false |
-| Administrator identity gate | CONFIGURED | Policy matches verified JWT email `vijaynellore@vjct.co.uk` |
-| MFA gate | CONFIGURED | Permissive and restrictive policies require JWT `aal2` |
-| Ownership gate | CONFIGURED | Permissive policy requires `owner_id = auth.uid()` |
-| RLS helper RPC | FIXED | Anonymous and authenticated roles have no EXECUTE privilege on `public.rls_auto_enable()` |
-| Supabase security checks | PASS WITH NOTES | Security checks completed; no security findings remained after hardening |
+| Supabase project health | PASS | Project status `ACTIVE_HEALTHY` |
+| Private-link table | PASS | `public.private_links` exists |
+| Row Level Security | PASS | RLS enabled on `private_links` |
+| Anonymous SELECT / INSERT | PASS | Both privilege checks returned false |
+| Admin identity gate | CONFIGURED | Policy checks JWT email equals `vijaynellore@vjct.co.uk` |
+| MFA gate | CONFIGURED | Both permissive and restrictive policies require JWT `aal2` |
+| Record ownership | CONFIGURED | Permissive policy requires `owner_id = auth.uid()` |
+| RLS helper execution | FIXED | `anon` and `authenticated` cannot execute `public.rls_auto_enable()` |
+| Supabase project advisor checks | PASS WITH NOTE | No security findings after hardening; one informational unused-index note remained |
+| Legacy browser password store | REMOVED | Old `auth.js` and duplicate `docs/auth.js` removed |
+| Legacy visitor webhook | DISABLED | Frontend tracking removed and `api/notify.js` retired |
+| Contact form | CONFIGURED | Native form submission targets the requested Formspree endpoint |
+| Browser CSP | ADDED | CSP meta policy added to root HTML pages; not a replacement for HTTP response headers |
 
-## Still not tested
+## Automated production/code scans
 
-- The admin Auth user did not exist during inspection. It must be created and email-verified.
-- TOTP setup and real sign-in cannot be fully tested until the admin account is enrolled.
-- A second ordinary account is needed to verify denied access through the actual browser/API.
-- Auth redirect URLs, confirmation behaviour, password strength, and CAPTCHA/rate limits need dashboard configuration.
-- No full browser penetration test, dependency audit of every frontend asset, or independent third-party penetration test has been performed.
+| Scan | Result |
+|---|---|
+| CodeQL JavaScript/TypeScript workflow | SUCCESS — analysis ran and SARIF upload completed |
+| OWASP ZAP passive baseline | SUCCESS — 55 passed checks, 0 failed rules, 13 warning categories |
 
-This is a configuration and database-control verification report, not a certificate of penetration testing or a guarantee that the site cannot be hacked.
+The ZAP warnings included missing HTTP response headers (anti-clickjacking, X-Content-Type-Options, CSP response header, Permissions-Policy and COEP), cache-control observations, cross-domain configuration, SRI observations, a form anti-CSRF heuristic, and informational timestamp disclosure. Some response-header controls cannot be configured by files in GitHub Pages; a hosting layer that supports custom headers or a reverse proxy is required to set them reliably. The contact form posts directly to Formspree and does not use a VJCT cookie-based authenticated session, so the anti-CSRF heuristic requires context-specific review.
+
+## Not yet verified
+
+- The Supabase Auth user `vijaynellore@vjct.co.uk` did not exist during the last database check. Create it through the website signup flow, confirm the email, then enrol the authenticator.
+- Supabase Auth allowed redirect URLs and dashboard-level password/rate-limit settings must be confirmed.
+- A second ordinary account is needed for a real sign-in test that demonstrates the exclusive page is denied through the browser.
+- The latest page deployment must finish before checking the deployed versions of every new page.
+- No authenticated end-to-end login test or independent third-party penetration test has been completed.
+
+This report records configuration checks and automated passive/static analysis. It is not a certificate of penetration testing and does not guarantee that the site cannot be compromised. GitHub Pages serves frontend source publicly; security must come from Supabase Auth and database-side RLS, not hiding HTML or JavaScript.
