@@ -1,5 +1,5 @@
 const SITE_CONFIG = {
-  email: 'vjct@vjct.co.uk',
+  email: 'vjcloudtech@vjct.co.uk',
   phoneInternational: '447466310433',
   aiEndpoint: window.VJ_AI_ENDPOINT || '/api/vj-ai'
 };
