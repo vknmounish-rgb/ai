@@ -12,7 +12,7 @@
 document.getElementById('signupForm').addEventListener('submit',async event=>{
  event.preventDefault();const status=document.getElementById('status'),button=document.getElementById('signupButton');button.disabled=true;status.textContent='Creating account…';
  try{if(!window.vjSupabase)throw new Error(window.vjAuthError||'Supabase is not configured.');
- const {data,error}=await vjSupabase.auth.signUp({email:document.getElementById('email').value.trim(),password:document.getElementById('password').value});
+ const {data,error}=await vjSupabase.auth.signUp({email:document.getElementById('email').value.trim(),password:document.getElementById('password').value,options:{emailRedirectTo:window.location.origin+'/login.html'}});
  if(error)throw error;
  status.textContent=data.session?'Account created. Continue to sign in and set up two-step verification.':'Account created. Check your email to confirm it, then sign in and set up two-step verification.';
  }catch(error){status.textContent=error.message;button.disabled=false;}
