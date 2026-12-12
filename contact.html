@@ -10,6 +10,78 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="shared.css">
+  <style>
+    .success-dialog {
+      width: min(440px, calc(100% - 32px));
+      max-width: 440px;
+      border: 1px solid rgba(255,255,255,.7);
+      border-radius: 24px;
+      padding: 38px 32px 30px;
+      color: #14233b;
+      text-align: center;
+      background: #fff;
+      box-shadow: 0 28px 90px rgba(8, 25, 55, .24);
+      overflow: visible;
+    }
+    .success-dialog::backdrop {
+      background: rgba(8, 20, 42, .58);
+      backdrop-filter: blur(7px);
+      -webkit-backdrop-filter: blur(7px);
+      animation: successFade .2s ease-out;
+    }
+    .success-dialog[open] { animation: successPop .28s cubic-bezier(.2,.8,.2,1); }
+    .success-dialog__close {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      display: grid;
+      place-items: center;
+      width: 36px;
+      height: 36px;
+      border: 0;
+      border-radius: 50%;
+      background: #f1f4f8;
+      color: #526176;
+      font-size: 22px;
+      line-height: 1;
+      cursor: pointer;
+      transition: background .2s ease, color .2s ease, transform .2s ease;
+    }
+    .success-dialog__close:hover { background: #e5ebf3; color: #14233b; transform: rotate(90deg); }
+    .success-dialog__icon {
+      display: grid;
+      place-items: center;
+      width: 68px;
+      height: 68px;
+      margin: 0 auto 20px;
+      border-radius: 50%;
+      color: #087f5b;
+      background: #e7f7f0;
+    }
+    .success-dialog__icon svg { width: 32px; height: 32px; }
+    .success-dialog h2 { margin: 0 0 10px; color: #14233b; font-size: 25px; letter-spacing: -.6px; }
+    .success-dialog p { margin: 0 auto 25px; max-width: 320px; color: #64748b; font-size: 15px; line-height: 1.65; }
+    .success-dialog__done {
+      min-width: 132px;
+      padding: 12px 24px;
+      border: 0;
+      border-radius: 999px;
+      background: #155eef;
+      color: #fff;
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 8px 18px rgba(21,94,239,.2);
+      transition: background .2s ease, transform .2s ease;
+    }
+    .success-dialog__done:hover { background: #104dcc; transform: translateY(-1px); }
+    @keyframes successPop { from { opacity: 0; transform: translateY(12px) scale(.97); } to { opacity: 1; transform: translateY(0) scale(1); } }
+    @keyframes successFade { from { opacity: 0; } to { opacity: 1; } }
+    @media (prefers-reduced-motion: reduce) {
+      .success-dialog, .success-dialog::backdrop { animation: none; }
+      .success-dialog__close, .success-dialog__done { transition: none; }
+    }
+  </style>
 </head>
 <body>
   <div class="topbar"><div class="container"><span>Contact Us</span></div></div>
@@ -46,6 +118,16 @@
     </div>
   </section>
 
+  <dialog class="success-dialog" id="successDialog" aria-labelledby="successTitle" aria-describedby="successDescription">
+    <button class="success-dialog__close" id="successClose" type="button" aria-label="Close success message">&times;</button>
+    <div class="success-dialog__icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6"></path></svg>
+    </div>
+    <h2 id="successTitle">Message sent successfully</h2>
+    <p id="successDescription">Thank you for contacting VJ CloudTech. Your enquiry has been received, and our team will be in touch soon.</p>
+    <button class="success-dialog__done" id="successDone" type="button">Done</button>
+  </dialog>
+
   <footer class="footer">© 2026 VJ CloudTech.</footer>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script>
   <script src="supabase-config.js"></script>
@@ -57,12 +139,31 @@
       const form = document.getElementById('contactForm');
       const submitButton = document.getElementById('contactSubmit');
       const status = document.getElementById('contactFormStatus');
+      const successDialog = document.getElementById('successDialog');
+      const closeButtons = [
+        document.getElementById('successClose'),
+        document.getElementById('successDone')
+      ];
+
+      const closeSuccessDialog = () => {
+        if (successDialog.open) successDialog.close();
+      };
+
+      closeButtons.forEach((button) => button.addEventListener('click', closeSuccessDialog));
+      successDialog.addEventListener('click', (event) => {
+        if (event.target === successDialog) closeSuccessDialog();
+      });
+      successDialog.addEventListener('close', () => {
+        submitButton.disabled = false;
+        submitButton.textContent = 'Send consultation request';
+      });
 
       form.addEventListener('submit', async (event) => {
         event.preventDefault();
         if (!form.reportValidity()) return;
 
         submitButton.disabled = true;
+        submitButton.textContent = 'Sending...';
         status.hidden = true;
 
         try {
@@ -74,14 +175,14 @@
 
           if (!response.ok) throw new Error('Form submission failed');
 
-          submitButton.textContent = 'Sent';
-          status.textContent = 'Sent';
-          status.hidden = false;
           form.reset();
+          submitButton.textContent = 'Sent';
+          successDialog.showModal();
         } catch (error) {
           status.textContent = 'Could not send. Please try again.';
           status.hidden = false;
           submitButton.disabled = false;
+          submitButton.textContent = 'Send consultation request';
         }
       });
     })();
