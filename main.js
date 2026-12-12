@@ -127,8 +127,10 @@ function initChatWidget() {
 
   if (toggleBtn) {
     toggleBtn.addEventListener('click', () => {
-      windowEl.classList.toggle('vj-hidden');
-      if (!windowEl.classList.contains('vj-hidden')) inputEl.focus();
+      const isOpening = windowEl.classList.contains('vj-hidden');
+      windowEl.classList.toggle('vj-hidden', !isOpening);
+      toggleBtn.setAttribute('aria-expanded', String(isOpening));
+      if (isOpening) inputEl.focus();
     });
   } else {
     windowEl.classList.remove('vj-hidden');
@@ -154,6 +156,52 @@ document.addEventListener('DOMContentLoaded', async () => {
     loginLink.textContent = 'Login';
     loginLink.setAttribute('data-secure-login', '');
     navLinks.appendChild(loginLink);
+  }
+
+  // Accessible compact navigation for tablet and mobile layouts.
+  if (navLinks) {
+    const navWrap = navLinks.closest('.nav-wrap');
+    if (navWrap && !navWrap.querySelector('.nav-toggle')) {
+      navLinks.id = navLinks.id || 'primary-navigation';
+
+      const menuButton = document.createElement('button');
+      menuButton.className = 'nav-toggle';
+      menuButton.type = 'button';
+      menuButton.setAttribute('aria-controls', navLinks.id);
+      menuButton.setAttribute('aria-expanded', 'false');
+      menuButton.setAttribute('aria-label', 'Open main navigation');
+      menuButton.innerHTML = '<span class="nav-toggle-lines" aria-hidden="true"><span></span><span></span></span><span>Menu</span>';
+      navWrap.insertBefore(menuButton, navLinks);
+
+      const closeMenu = () => {
+        navLinks.classList.remove('is-open');
+        menuButton.setAttribute('aria-expanded', 'false');
+        menuButton.setAttribute('aria-label', 'Open main navigation');
+      };
+
+      menuButton.addEventListener('click', () => {
+        const isOpening = !navLinks.classList.contains('is-open');
+        navLinks.classList.toggle('is-open', isOpening);
+        menuButton.setAttribute('aria-expanded', String(isOpening));
+        menuButton.setAttribute('aria-label', isOpening ? 'Close main navigation' : 'Open main navigation');
+      });
+
+      navLinks.addEventListener('click', (event) => {
+        if (event.target.closest('a')) closeMenu();
+      });
+
+      document.addEventListener('click', (event) => {
+        if (!navWrap.contains(event.target)) closeMenu();
+      });
+
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') closeMenu();
+      });
+
+      window.addEventListener('resize', () => {
+        if (window.innerWidth > 1080) closeMenu();
+      });
+    }
   }
 
   document.querySelectorAll('[data-whatsapp-msg]').forEach((el) => {
