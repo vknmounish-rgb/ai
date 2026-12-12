@@ -55,7 +55,7 @@
    if(password.length<12)throw new Error('Use at least 12 characters for your password.');
    if(password!==confirm)throw new Error('The passwords do not match. Please enter them again.');
    message('Creating your account and sending a confirmation code…');
-   const {data,error}=await vjSupabase.auth.signUp({email,password,options:{emailRedirectTo:location.origin+'/login.html'}});
+   const {data,error}=await vjSupabase.auth.signUp({email,password,options:{emailRedirectTo:'https://vjct.co.uk/login.html'}});
    if(error)throw error;
    if(data.session){$('signupForm').hidden=true;$('authStep').hidden=false;message('Account created and email confirmed.');}
    else{$('signupForm').hidden=true;$('emailStep').hidden=false;$('emailLabel').textContent=email;message('Check your inbox for the confirmation code.');}
