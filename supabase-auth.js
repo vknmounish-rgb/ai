@@ -72,8 +72,26 @@
       // Keep login separate from enrollment: never start or finish setup here.
       const pendingFactor = (await getTotpFactors()).find((item) => item.status === 'unverified');
       if (pendingFactor) {
-        await client.auth.signOut();
-        throw new Error('Your authenticator setup has not been verified yet. Complete authenticator setup first; after it is verified, future logins will ask for its code.');
+        // The user has authenticated with their password and confirmed that
+        // the old, unverified setup is no longer available. Replace only this
+        // unverified factor; never remove a verified authenticator.
+        const { error: removeError } = await client.auth.mfa.unenroll({ factorId: pendingFactor.id });
+        if (removeError) throw removeError;
+      }
+      if (!factor && (pendingFactor || aal.nextLevel !== 'aal2')) {
+        const { data: setup, error: setupError } = await client.auth.mfa.enroll({
+          factorType: 'totp',
+          issuer: 'VJ CloudTech',
+          friendlyName: 'VJ CloudTech authenticator'
+        });
+        if (setupError) throw setupError;
+        return {
+          mode: 'enroll',
+          user,
+          factorId: setup.id,
+          qrCode: setup.totp.qr_code,
+          secret: setup.totp.secret
+        };
       }
 
       // AAL2 being required without a readable verified factor must not
