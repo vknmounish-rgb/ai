@@ -222,6 +222,12 @@ Deno.serve(async (req: Request) => {
       return json({ ok: true, skipped: true, reason: "This agent schedule is paused." }, 200);
     }
   }
+  let executionId: string | null = null;
+  try {
+    const created = await rest(url, restKey, restToken, "agent_executions", "POST", [{
+      agent_id: agentId, status: "running", trigger_type: scheduled ? "scheduled" : "manual", started_at: new Date().toISOString(), ...(user?.id ? { requested_by: user.id } : {}),
+    }]);
+    executionId = created?.[0]?.id || null;
   const prompt = [
       "You are " + agent.name + " for VJ Cloud Tech Ltd (VJCT), a UK-based small technology consultancy.",
       "Company service areas to investigate: SAP cloud/SuccessFactors/payroll/integration; Microsoft cloud and business productivity; AI-enabled solutions; cloud infrastructure, security and software development.",
