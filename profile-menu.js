@@ -22,6 +22,7 @@
       </div>
       <a class="vj-auth-menu-link" href="login.html">Secure login (2-step)</a>
       <a class="vj-auth-menu-link" href="signup.html">Create user account</a>
+      <a class="vj-auth-menu-link vj-auth-profile-link" href="profile.html" hidden>My Profile</a>
       <a class="vj-auth-menu-link vj-auth-admin-link" href="link-storage.html" hidden>Private link storage</a>
       <button class="vj-auth-signout" type="button" hidden>Sign out</button>
       <p class="vj-auth-status" role="status" aria-live="polite"></p>
@@ -37,6 +38,7 @@
   const fileInput = control.querySelector('.vj-auth-file');
   const uploadLabel = control.querySelector('.vj-auth-upload');
   const adminLink = control.querySelector('.vj-auth-admin-link');
+  const profileLink = control.querySelector('.vj-auth-profile-link');
   const signOut = control.querySelector('.vj-auth-signout');
   const status = control.querySelector('.vj-auth-status');
 
@@ -66,6 +68,7 @@
       uploadLabel.hidden = true;
       signOut.hidden = true;
       adminLink.hidden = true;
+      profileLink.hidden = true;
       return;
     }
 
@@ -75,6 +78,7 @@
     button.classList.add('is-logged-in');
     uploadLabel.hidden = false;
     signOut.hidden = false;
+    profileLink.hidden = false;
 
     const path = user.user_metadata?.avatar_path;
     if (path) {
