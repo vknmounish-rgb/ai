@@ -106,17 +106,21 @@
       if (error) throw error;
       return data.id;
     },
-    async verifyCode(factorId, challengeId, code) {
+    async verifyCode(_factorId, _challengeId, code) {
       const otp = String(code || '').trim();
       if (!/^\d{6,8}$/.test(otp)) throw new Error('Enter the current code from your authenticator app.');
-      // Generate a fresh challenge immediately before verification. This avoids
-      // an old challenge expiring while the user opens Microsoft Authenticator.
-      const { data: challenge, error: challengeError } =
-        await client.auth.mfa.challenge({ factorId });
-      if (challengeError) throw challengeError;
-      const { error } = await client.auth.mfa.verify({
-        factorId,
-        challengeId: challenge.id,
+
+      // Re-read the signed-in user's verified factor instead of trusting a
+      // factor ID carried through the page state. This prevents an empty,
+      // stale, or malformed factor_id from reaching Supabase.
+      const factor = await getVerifiedTotp();
+      if (!factor || typeof factor.id !== 'string' ||
+          !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(factor.id)) {
+        throw new Error('No valid verified authenticator was found for this account. Please sign in again or contact support.');
+      }
+
+      const { error } = await client.auth.mfa.challengeAndVerify({
+        factorId: factor.id,
         code: otp
       });
       if (error) throw error;
