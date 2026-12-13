@@ -40,12 +40,29 @@ async function sha256(value: string) {
 }
 async function consumeLimit(req: Request) {
   const url = Deno.env.get("SUPABASE_URL");
-  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const secretKeys = Deno.env.get("SUPABASE_SECRET_KEYS");
+  const legacyKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  let serviceKey = legacyKey;
+  let opaqueSecret = false;
+  if (secretKeys) {
+    try {
+      const configured = JSON.parse(secretKeys).default;
+      if (typeof configured === "string" && configured) {
+        serviceKey = configured;
+        opaqueSecret = configured.startsWith("sb_secret_");
+      }
+    } catch { /* fall back to the legacy server key */ }
+  }
   if (!url || !serviceKey) throw new Error("Rate limiter is not configured");
   const keyHash = await sha256(`${serviceKey}:${getClientIp(req)}`);
+  const requestHeaders: Record<string, string> = {
+    "apikey": serviceKey,
+    "Content-Type": "application/json"
+  };
+  if (!opaqueSecret) requestHeaders["Authorization"] = `Bearer ${serviceKey}`;
   const result = await fetch(`${url}/rest/v1/rpc/consume_api_rate_limit`, {
     method: "POST",
-    headers: { "apikey": serviceKey, "Authorization": `Bearer ${serviceKey}`, "Content-Type": "application/json" },
+    headers: requestHeaders,
     body: JSON.stringify({ p_scope: "notify-lead", p_key_hash: keyHash, p_max_hits: 5, p_window_seconds: 900 })
   });
   if (!result.ok) throw new Error("Rate limiter unavailable");
