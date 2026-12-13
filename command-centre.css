@@ -89,3 +89,11 @@
 .cc-agent-actions{flex-wrap:wrap}
 .cc-agent-actions .cc-button{flex:1 1 130px}
 @media(max-width:640px){.cc-report{align-items:flex-start}.cc-report em{margin-left:0}.cc-agent-meta{line-height:1.6}}
+
+
+.cc-coordinator-progress{margin-top:14px;padding:14px;border:1px solid var(--cc-border,#dbe3ee);border-radius:12px;background:var(--cc-surface-soft,#f7f9fc)}
+.cc-coordinator-progress p{margin:0 0 10px;font-size:.92rem}
+.cc-coordinator-progress ol{display:grid;gap:7px;margin:0;padding-left:22px}
+.cc-coordinator-progress li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:start;font-size:.84rem}
+.cc-coordinator-progress li strong{font-size:.8rem}
+.cc-coordinator-progress li:has(strong){overflow-wrap:anywhere}
