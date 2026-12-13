@@ -111,14 +111,6 @@ function whatsappLink(message) {\n  const phone = '447563716225';\n  return 'htt
   const navWrap = navLinks.closest('.nav-wrap');
   if (!navWrap) return;
 
-  if (!navLinks.querySelector('[data-secure-login]')) {
-    const login = document.createElement('a');
-    login.href = 'login.html';
-    login.textContent = 'Login';
-    login.dataset.secureLogin = '';
-    navLinks.appendChild(login);
-  }
-
   if (navWrap.querySelector('.nav-toggle')) return;
   navLinks.id = navLinks.id || 'primary-navigation';
   const button = document.createElement('button');
