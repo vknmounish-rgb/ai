@@ -6,6 +6,17 @@
   const navWrap = document.querySelector('.nav-wrap');
   if (!navWrap || document.querySelector('.vj-auth-nav')) return;
 
+  const navLinks = navWrap.querySelector('.nav-links');
+  const profileNavLink = document.createElement('a');
+  profileNavLink.className = 'vj-profile-nav-link';
+  profileNavLink.href = 'profile.html';
+  profileNavLink.textContent = 'My Profile';
+  profileNavLink.hidden = true;
+  if (navLinks) {
+    const contactLink = navLinks.querySelector('.btn');
+    navLinks.insertBefore(profileNavLink, contactLink || null);
+  }
+
   const control = document.createElement('div');
   control.className = 'vj-auth-nav';
   control.innerHTML = `
@@ -69,6 +80,7 @@
       signOut.hidden = true;
       adminLink.hidden = true;
       profileLink.hidden = true;
+      profileNavLink.hidden = true;
       return;
     }
 
@@ -79,6 +91,7 @@
     uploadLabel.hidden = false;
     signOut.hidden = false;
     profileLink.hidden = false;
+    profileNavLink.hidden = false;
 
     const path = user.user_metadata?.avatar_path;
     if (path) {
