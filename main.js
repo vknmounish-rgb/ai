@@ -1,7 +1,9 @@
 const SITE_CONFIG = {
   email: 'vjcloudtech@vjct.co.uk',
-  phoneInternational: '447466310433',
-  aiEndpoint: window.VJ_AI_ENDPOINT || '/api/vj-ai'
+  phoneInternational: '447563716225',
+  notifyWebhook: 'https://hooks.zapier.com/hooks/catch/26526447/ucfeqg8/',
+  aiEndpoint: window.VJ_AI_ENDPOINT || '',
+  aiModel: window.VJ_AI_MODEL || ''
 };
 
 let chatHistory = [];
@@ -62,7 +64,7 @@ function localPreviewReply(message) {
 
 function seedWelcome(bodyEl) {
   if (!bodyEl || bodyEl.children.length) return;
-  appendMessage('Hello, I am VJCT, the VJ CloudTech assistant. How can I help you today?', 'bot', bodyEl);
+  appendMessage('Hello, I am your VJ CloudTech AI assistant. How can I help you today?', 'bot', bodyEl);
 }
 
 async function sendMessage(vjInput, vjBody) {
@@ -71,7 +73,10 @@ async function sendMessage(vjInput, vjBody) {
 
   appendMessage(message, 'user', vjBody);
   vjInput.value = '';
-  const botDiv = appendMessage('Thinking...', 'bot', vjBody);
+  const botDiv = document.createElement('div');
+  botDiv.className = 'vj-msg bot';
+  botDiv.textContent = 'VJ AI is typing...';
+  vjBody.appendChild(botDiv);
 
   const emailMatch = message.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
   const phoneMatch = message.match(/(?:\+?\d[\d\s().-]{7,}\d)/);
@@ -85,6 +90,7 @@ async function sendMessage(vjInput, vjBody) {
 
   const payload = {
     message,
+    model: SITE_CONFIG.aiModel || undefined,
     messages: [...chatHistory, { role: 'user', content: message }]
   };
 
@@ -102,7 +108,7 @@ async function sendMessage(vjInput, vjBody) {
 
     if (!resp.ok) throw new Error('Network error');
     const data = await resp.json();
-    const reply = (data.reply || data.output || localPreviewReply(message)).trim();
+    const reply = data.reply || data.output || (data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || localPreviewReply(message);
     botDiv.textContent = reply;
 
     chatHistory.push({ role: 'user', content: message });
