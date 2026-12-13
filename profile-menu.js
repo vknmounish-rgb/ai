@@ -50,6 +50,8 @@
   const uploadLabel = control.querySelector('.vj-auth-upload');
   const adminLink = control.querySelector('.vj-auth-admin-link');
   const profileLink = control.querySelector('.vj-auth-profile-link');
+  const loginMenuLink = control.querySelector('a[href="login.html"]');
+  const signupMenuLink = control.querySelector('a[href="signup.html"]');
   const signOut = control.querySelector('.vj-auth-signout');
   const status = control.querySelector('.vj-auth-status');
 
@@ -81,6 +83,10 @@
       adminLink.hidden = true;
       profileLink.hidden = true;
       profileNavLink.hidden = true;
+      if (loginMenuLink) loginMenuLink.hidden = false;
+      if (signupMenuLink) signupMenuLink.hidden = false;
+      const topLoginLink = document.querySelector('[data-secure-login]');
+      if (topLoginLink) topLoginLink.hidden = false;
       return;
     }
 
@@ -92,6 +98,10 @@
     signOut.hidden = false;
     profileLink.hidden = false;
     profileNavLink.hidden = false;
+    if (loginMenuLink) loginMenuLink.hidden = true;
+    if (signupMenuLink) signupMenuLink.hidden = true;
+    const topLoginLink = document.querySelector('[data-secure-login]');
+    if (topLoginLink) topLoginLink.hidden = true;
 
     const path = user.user_metadata?.avatar_path;
     if (path) {
