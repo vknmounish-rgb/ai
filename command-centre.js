@@ -64,7 +64,7 @@
   return heading('All AI Agents','Run one specialist or launch all eight from the VJCT AI Coordinator. Progress and individual results are recorded as each agent finishes.')+
    '<article class="cc-panel" style="margin-bottom:13px"><div class="cc-panel-heading"><div><h3>'+COORD.name+'</h3><p>'+COORD.desc+'</p></div>'+tag(data.agents.some(a=>a.agent_id===COORD.id)?'Configured':'Missing')+'</div>'+button(progress?.running?'Running all agents…':'Run all 8 agents','run-coordinator')+progressHtml+'</article>'+
    '<div class="cc-agent-list">'+list.map(a=>{
-    const last=data.agent_executions.find(e=>e.agent_id===a.agent_id)||data.executions.find(e=>e.agent_id===a.agent_id);
+    const last=data.executions.find(e=>e.agent_id===a.agent_id);
     return '<article class="cc-agent-card"><div class="cc-agent-card-top"><span class="cc-agent-icon">'+esc(a.agent_id.split('-').at(-1))+'</span><div class="cc-agent-title"><h3>'+esc(a.name)+'</h3><small>'+esc(a.agent_id)+'</small></div>'+tag(a.status)+'</div><p>'+esc(a.description)+'</p><div class="cc-agent-meta"><span>Last run: '+date(a.last_execution_at)+'</span><span>Schedule: '+(a.enabled?esc(a.schedule_cron||'Not set'):'Disabled')+'</span><span>Latest: '+esc(last?.status||'No runs')+'</span></div><div class="cc-agent-actions">'+button('Run now','run:'+a.agent_id)+button(a.enabled?'Pause':'Enable',a.enabled?'pause:'+a.agent_id:'resume:'+a.agent_id)+'</div></article>';
    }).join('')+'</div>';
  }
