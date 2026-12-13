@@ -22,10 +22,13 @@
     if (error) throw error;
     return data;
   }
-  async function getVerifiedTotp() {
+  async function getTotpFactors() {
     const { data, error } = await client.auth.mfa.listFactors();
     if (error) throw error;
-    return (data.totp || []).find((factor) => factor.status === 'verified') || null;
+    return data.totp || [];
+  }
+  async function getVerifiedTotp() {
+    return (await getTotpFactors()).find((factor) => factor.status === 'verified') || null;
   }
   async function requireAdminAal2() {
     const { data: { user }, error } = await client.auth.getUser();
@@ -65,6 +68,18 @@
         };
       }
 
+      // A pending TOTP factor means setup was started but never confirmed.
+      // Do not bypass MFA and do not delete the user's existing factor.
+      const pendingFactor = (await getTotpFactors()).find((item) => item.status === 'unverified');
+      if (pendingFactor) {
+        return {
+          mode: 'enrollment_pending',
+          user,
+          factorId: pendingFactor.id,
+          factorName: pendingFactor.friendly_name || 'your authenticator'
+        };
+      }
+
       // AAL2 being required without a readable verified factor must not
       // silently downgrade the account to password-only access.
       if (aal.nextLevel === 'aal2') {
@@ -79,13 +94,9 @@
       if (listError) throw listError;
       const verified = (listed.totp || []).find((factor) => factor.status === 'verified');
       if (verified) throw new Error('An authenticator is already connected to this account. Sign out and sign in again to verify it.');
+      const pending = (listed.totp || []).find((factor) => factor.status === 'unverified');
+      if (pending) throw new Error('An unfinished authenticator setup already exists. Sign in and enter the code from the authenticator app you originally scanned. The existing setup has been preserved.');
 
-      // Remove abandoned, unverified setup attempts so the company account can
-      // start a clean enrollment instead of reusing an expired QR/secret.
-      for (const factor of (listed.totp || []).filter((item) => item.status !== 'verified')) {
-        const { error } = await client.auth.mfa.unenroll({ factorId: factor.id });
-        if (error) throw error;
-      }
       const { data, error } = await client.auth.mfa.enroll({
         factorType: 'totp',
         friendlyName: 'VJ CloudTech authenticator'
