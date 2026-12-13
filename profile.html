@@ -40,6 +40,7 @@
 </div>
 <div class="profile-actions"><button id="saveButton" class="btn" type="submit">Save profile</button><button id="signOutButton" class="btn-outline" type="button">Sign out</button></div>
 </form>
+<section id="phoneVerifyPanel" class="profile-section" hidden><h2>Verify your new phone number</h2><p class="profile-note">Enter the SMS code sent to your new number.</p><div class="profile-field"><label for="phoneOtp">SMS verification code</label><input id="phoneOtp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="6-digit code"></div><div class="profile-actions"><button id="verifyPhoneButton" class="btn" type="button">Verify phone number</button></div></section>
 <p id="status" class="profile-status" role="status" aria-live="polite"></p>
 <section class="profile-section"><h2>Account security</h2><p id="mfaStatus" class="profile-note">Checking authenticator status…</p><p class="profile-note">If you change your email address, Supabase may send confirmation links to verify the change. Phone changes require SMS verification to complete.</p><a href="login.html">Sign-in page</a></section>
 </section></main>
@@ -48,7 +49,7 @@
 (async()=>{
  const $=id=>document.getElementById(id),client=window.vjSupabase;
  const status=$('status'),form=$('profileForm'),save=$('saveButton');
- let originalEmail='',originalPhone='';
+ let originalEmail='',originalPhone='',pendingPhone='';
  function message(text){status.textContent=text;}
  function initials(name,email){const source=(name||email||'VJ').trim();return source.split(/[\\s@._-]+/).filter(Boolean).slice(0,2).map(x=>x[0].toUpperCase()).join('')||'VJ';}
  try{
@@ -74,7 +75,7 @@
    if(phone!==originalPhone)changes.phone=phone;
    const {data,error}=await client.auth.updateUser(changes);if(error)throw error;
    if(email!==originalEmail)message('Profile saved. Check your email inboxes and follow the confirmation instructions to finish changing your email address.');
-   else if(phone!==originalPhone)message('Profile saved. A verification code may be sent to your new phone number. Complete phone verification before relying on the change.');
+   else if(phone!==originalPhone){pendingPhone=phone;$('phoneVerifyPanel').hidden=false;message('A verification code has been sent to your new phone number. Enter it below to confirm the change.');}
    else message('Profile saved successfully.');
    $('signedInEmail').textContent=data.user?.email||originalEmail;
    $('avatar').textContent=initials(fullName,originalEmail);
@@ -82,6 +83,7 @@
    if(phone===originalPhone)originalPhone=data.user?.phone||originalPhone;
   }catch(error){message(error.message);}finally{save.disabled=false;}
  });
+ $('verifyPhoneButton').addEventListener('click',async()=>{const b=$('verifyPhoneButton');b.disabled=true;try{const token=$('phoneOtp').value.trim();if(!/^\\d{6}$/.test(token))throw new Error('Enter the 6-digit SMS code.');const {error}=await client.auth.verifyOtp({phone:pendingPhone,token,type:'phone_change'});if(error)throw error;originalPhone=pendingPhone;pendingPhone='';$('phoneVerifyPanel').hidden=true;message('Your phone number has been verified successfully.');}catch(error){message(error.message);}finally{b.disabled=false;}});
  $('signOutButton').addEventListener('click',async()=>{const b=$('signOutButton');b.disabled=true;try{await VJSecureAuth.signOut();location.replace('login.html');}catch(error){message(error.message);b.disabled=false;}});
 })();
 </script></body></html>
