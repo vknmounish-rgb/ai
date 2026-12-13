@@ -3,7 +3,6 @@ Allow: /
 Disallow: /link-storage.html
 Disallow: /login.html
 Disallow: /signup.html
-Disallow: /api/
 Disallow: /docs/
 
 Sitemap: https://vjct.co.uk/sitemap.xml
