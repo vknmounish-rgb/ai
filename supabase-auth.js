@@ -51,9 +51,8 @@
         await client.auth.signOut();
         throw new Error('Verify your email address before signing in. Check your inbox for the confirmation code.');
       }
-      const aal = await getAal();
-      if (aal.currentLevel === 'aal2') return { mode: 'ok', user };
-
+      // A password sign-in must not inherit an earlier AAL2 state as a way
+      // to skip this login's authenticator confirmation.
       const factor = await getVerifiedTotp();
       if (!factor) return { mode: 'offer', user };
 
