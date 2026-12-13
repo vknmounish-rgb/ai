@@ -42,7 +42,7 @@ async function consumeLimit(req: Request) {
   const url = Deno.env.get("SUPABASE_URL");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!url || !serviceKey) throw new Error("Rate limiter is not configured");
-  const keyHash = await sha256(getClientIp(req));
+  const keyHash = await sha256(`${serviceKey}:${getClientIp(req)}`);
   const result = await fetch(`${url}/rest/v1/rpc/consume_api_rate_limit`, {
     method: "POST",
     headers: { "apikey": serviceKey, "Authorization": `Bearer ${serviceKey}`, "Content-Type": "application/json" },
@@ -74,6 +74,7 @@ Deno.serve(async (req: Request) => {
     const raw = await req.text();
     if (raw.length > 8_000) return response({ error: "Request too large" }, 413, origin);
     body = JSON.parse(raw);
+    if (!body || typeof body !== "object" || Array.isArray(body)) return response({ error: "Invalid request" }, 400, origin);
   } catch {
     return response({ error: "Invalid request" }, 400, origin);
   }
