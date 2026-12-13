@@ -83,7 +83,7 @@
    if(phone===originalPhone)originalPhone=data.user?.phone||originalPhone;
   }catch(error){message(error.message);}finally{save.disabled=false;}
  });
- $('verifyPhoneButton').addEventListener('click',async()=>{const b=$('verifyPhoneButton');b.disabled=true;try{const token=$('phoneOtp').value.trim();if(!/^\\d{6}$/.test(token))throw new Error('Enter the 6-digit SMS code.');const {error}=await client.auth.verifyOtp({phone:pendingPhone,token,type:'phone_change'});if(error)throw error;originalPhone=pendingPhone;pendingPhone='';$('phoneVerifyPanel').hidden=true;message('Your phone number has been verified successfully.');}catch(error){message(error.message);}finally{b.disabled=false;}});
+ $('verifyPhoneButton').addEventListener('click',async()=>{const b=$('verifyPhoneButton');b.disabled=true;try{const token=$('phoneOtp').value.trim();if(!/^\d{6}$/.test(token))throw new Error('Enter the 6-digit SMS code.');const {error}=await client.auth.verifyOtp({phone:pendingPhone,token,type:'phone_change'});if(error)throw error;originalPhone=pendingPhone;pendingPhone='';$('phoneVerifyPanel').hidden=true;message('Your phone number has been verified successfully.');}catch(error){message(error.message);}finally{b.disabled=false;}});
  $('signOutButton').addEventListener('click',async()=>{const b=$('signOutButton');b.disabled=true;try{await VJSecureAuth.signOut();location.replace('login.html');}catch(error){message(error.message);b.disabled=false;}});
 })();
 </script></body></html>
