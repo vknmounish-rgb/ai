@@ -5,25 +5,61 @@
 <meta name="robots" content="noindex,nofollow">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; frame-src 'none'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data:; connect-src 'self' https://xjgdybwdjpnfqehsrofq.supabase.co wss://xjgdybwdjpnfqehsrofq.supabase.co; form-action 'self'; upgrade-insecure-requests">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<title>Command Centre | VJ CloudTech</title>
+<title>Enterprise AI Command Centre | VJ CloudTech</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="shared.css"><link rel="stylesheet" href="command-centre.css">
 </head>
 <body class="cc-body">
-<div class="topbar cc-topbar"><div class="container"><span>VJ CLOUDTECH LTD · PRIVATE ADMIN WORKSPACE</span><span>Enterprise AI Command Centre</span></div></div>
-<nav class="navbar cc-navbar" aria-label="VJ CloudTech navigation"><div class="container nav-wrap">
-<a href="/" class="brand" aria-label="VJ CloudTech home"><span class="brand-logo" aria-hidden="true"><svg viewBox="0 0 64 64"><rect x="8" y="14" width="24" height="24" rx="5"></rect><rect x="32" y="26" width="24" height="24" rx="5"></rect><path d="M32 26V20a6 6 0 0 0-6-6h-6M32 38v6a6 6 0 0 1-6 6h-6"></path></svg></span><span class="brand-wordmark"><span>VJ</span><span>CLOUDTECH</span></span></a>
-<div class="nav-links"><a href="/">Website</a><a href="services.html">Services</a><a class="btn" href="contact.html">Contact</a></div>
-</div></nav>
-<div id="ccGate" class="cc-gate" role="status" aria-live="polite"><div class="cc-gate-card"><div class="cc-mark">VJ</div><div class="cc-eyebrow">SECURE WORKSPACE</div><h1>Checking administrator access</h1><p id="ccGateMessage">Verifying your VJ CloudTech account and authenticator session…</p><a id="ccLoginLink" class="cc-button cc-primary" href="login.html" hidden>Go to secure login</a><a class="cc-back-link" href="/">Return to VJ CloudTech website</a></div></div>
+<div id="ccGate" class="cc-gate" role="status" aria-live="polite">
+ <div class="cc-gate-card"><div class="cc-mark">VJ</div><div class="cc-eyebrow">SECURE ADMIN WORKSPACE</div><h1>Checking administrator access</h1><p id="ccGateMessage">Verifying your VJ CloudTech account and OneAuth session…</p><a id="ccLoginLink" class="cc-button cc-primary" href="login.html" hidden>Go to secure login</a><a class="cc-back-link" href="/">Return to VJ CloudTech website</a></div>
+</div>
+
 <div id="ccApp" class="cc-app" hidden>
-<aside class="cc-sidebar" id="ccSidebar"><div class="cc-sidebar-heading"><span class="cc-sidebar-kicker">WORKSPACE</span><strong>Command Centre</strong><small>Business intelligence & operations</small></div><nav id="ccNav" class="cc-side-nav" aria-label="Command Centre sections"></nav>
-<div class="cc-sidebar-footer"><div class="cc-secure-indicator"><span></span><div><strong>Administrator session</strong><small>OneAuth verification confirmed</small></div></div><a href="/" class="cc-side-back">← Back to public website</a></div></aside>
-<main class="cc-main"><header class="cc-mobilebar"><button id="ccMobileMenu" type="button" aria-label="Open dashboard menu" aria-expanded="false">☰</button><strong>VJCT COMMAND CENTRE</strong><span>PRIVATE</span></header>
-<div class="cc-content"><div class="cc-page-header"><div><div class="cc-breadcrumb">VJ CLOUDTECH <span>/</span> COMMAND CENTRE</div><h1 id="ccPageTitle">Management Overview</h1><p id="ccPageDescription">A central view of business opportunities, AI agents and operational priorities.</p></div><div class="cc-header-actions"><span class="cc-environment"><i></i> Phase 1 · Dashboard</span><button class="cc-button cc-disabled" disabled title="Agent execution will be enabled after the secure agent backend is built">Run agents</button></div></div>
-<div class="cc-data-notice"><b>i</b><div><strong>Live business data is not connected yet.</strong><span>This is the Phase 1 dashboard interface. No tender values, leads, sales figures or agent activity are invented. Secure database models and the first research agent are the next build stage.</span></div></div>
-<div id="ccViews"></div><footer class="cc-footer"><span>VJ CLOUDTECH LTD · ENTERPRISE AI COMMAND CENTRE</span><span>Phase 1 interface · Secure data services pending</span></footer></div></main></div>
+ <div class="cc-shell">
+  <header class="cc-hero">
+   <div class="cc-hero-top">
+    <div class="cc-brand">
+     <span class="cc-brand-icon" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="24" cy="9" r="4"></circle><circle cx="11" cy="36" r="4"></circle><circle cx="37" cy="36" r="4"></circle><path d="M24 13v9M24 22H11v10M24 22h13v10"></path></svg></span>
+     <span><strong>VJ CLOUDTECH</strong><small>ENTERPRISE AI COMMAND CENTRE</small></span>
+    </div>
+    <div class="cc-hero-actions"><span class="cc-prototype">Phase 1 · Prototype</span><button id="ccMenuButton" class="cc-menu-button" type="button" aria-expanded="false" aria-label="Open workspace menu">☰</button></div>
+   </div>
+   <div class="cc-menu-popover" id="ccMenuPopover" hidden>
+    <button type="button" data-view="email">Email Management</button>
+    <button type="button" data-view="marketing">Marketing Management</button>
+    <button type="button" data-view="notifications">Notifications</button>
+    <button type="button" data-view="settings">System Settings</button>
+    <button type="button" data-view="permissions">User & Permissions</button>
+    <a href="/">Back to VJCT website</a>
+    <button type="button" id="ccSignOut">Sign out</button>
+   </div>
+   <div class="cc-hero-copy"><h1>Business Intelligence<br>Dashboard</h1><p>One control centre for eight specialised AI agents.</p><div class="cc-hero-date"><span>▢</span><span id="ccCurrentDate">Management workspace · UK time</span></div></div>
+  </header>
+
+  <nav class="cc-tabs" aria-label="Dashboard sections">
+   <button type="button" class="cc-tab active" data-view="overview">Overview</button>
+   <button type="button" class="cc-tab" data-view="agents">Agents</button>
+   <button type="button" class="cc-tab" data-view="opportunities">Opportunities</button>
+   <button type="button" class="cc-tab" data-view="tasks">Tasks</button>
+   <button type="button" class="cc-tab" data-view="reports">Reports</button>
+  </nav>
+
+  <div class="cc-demo-notice"><span class="cc-info">i</span><p><strong>First interactive dashboard prototype.</strong> Your dashboard layout is ready. Live data, mailbox connections, procurement sources and AI agents still need to be connected.</p></div>
+
+  <main id="ccViews" class="cc-content"></main>
+  <footer class="cc-footer"><span>VJ CLOUDTECH LTD · PRIVATE ADMIN WORKSPACE</span><span>Director approval required for external actions</span></footer>
+ </div>
+</div>
+
+<dialog id="ccAgentDialog" class="cc-dialog">
+ <form method="dialog"><button class="cc-dialog-close" aria-label="Close">×</button></form>
+ <div class="cc-dialog-kicker">AGENT DETAILS</div><h2 id="ccDialogTitle">Agent configuration</h2><p id="ccDialogText"></p>
+ <div class="cc-dialog-status"><span>Configuration status</span><strong>Role defined · Not deployed</strong></div>
+ <p class="cc-dialog-foot">Agent configuration and execution will be enabled after the secure backend and database are deployed. No external action can run from this prototype.</p>
+ <button type="button" id="ccDialogDone" class="cc-button cc-primary">Close</button>
+</dialog>
+
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script>
-<script src="supabase-config.js"></script><script src="supabase-auth.js"></script><script src="profile-menu.js"></script><script src="main.js"></script><script src="command-centre.js"></script>
+<script src="supabase-config.js"></script><script src="supabase-auth.js"></script><script src="command-centre.js"></script>
 </body></html>
