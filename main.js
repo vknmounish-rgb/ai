@@ -6,7 +6,6 @@ const SITE_CONFIG = {
 };
 
 let chatHistory = [];
-let aiUnavailable = false;
 
 async function fetchWithTimeout(url, options, timeoutMs = 25000) {
   const controller = new AbortController();
@@ -60,7 +59,7 @@ async function sendMessage(vjInput, vjBody) {
   vjBody.appendChild(botDiv);
 
   const payload = {
-    messages: [...chatHistory, { role: 'user', content: message }]
+    messages: [...chatHistory.slice(-10), { role: 'user', content: message }]
   };
 
   try {
