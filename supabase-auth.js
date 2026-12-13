@@ -51,25 +51,28 @@
         await client.auth.signOut();
         throw new Error('Verify your email address before signing in. Check your inbox for the confirmation code.');
       }
-      // Use Supabase's assurance-level result as the source of truth for
-      // whether this account has MFA configured. A verified factor must never
-      // silently fall through to a normal sign-in.
-      const aal = await getAal();
+      // Supabase's documented sign-in flow is: password sign-in, list the
+      // user's factors, then challenge a verified factor before granting access.
       const factor = await getVerifiedTotp();
-      const mfaRequired = aal.nextLevel === 'aal2' || Boolean(factor);
+      const aal = await getAal();
 
-      // Accounts without a verified authenticator can sign in normally.
-      // Unverified enrollment attempts are not active MFA factors.
-      if (!mfaRequired) return { mode: 'ok', user };
-
-      // If Supabase says MFA is required but the factor list cannot provide a
-      // verified TOTP factor, fail closed rather than bypassing verification.
-      if (!factor) {
-        await client.auth.signOut();
-        throw new Error('This account requires authenticator verification, but no verified authenticator is available. Please contact support. Do not create a new authenticator yet.');
+      if (factor) {
+        return {
+          mode: 'challenge',
+          user,
+          factorId: factor.id,
+          factorName: factor.friendly_name || 'your authenticator'
+        };
       }
 
-      return { mode: 'challenge', user, factorId: factor.id, factorName: factor.friendly_name || 'your chosen authenticator' };
+      // AAL2 being required without a readable verified factor must not
+      // silently downgrade the account to password-only access.
+      if (aal.nextLevel === 'aal2') {
+        await client.auth.signOut();
+        throw new Error('This account requires authenticator verification, but no verified authenticator is available. Please contact support.');
+      }
+
+      return { mode: 'ok', user };
     },
     async beginTotpEnrollment() {
       const { data: listed, error: listError } = await client.auth.mfa.listFactors();
