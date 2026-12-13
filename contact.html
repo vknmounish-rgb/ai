@@ -23,6 +23,8 @@
     submitButton.disabled = true;
     submitButton.textContent = 'Sending…';
     status.hidden = true;
+    status.textContent = '';
+    status.hidden = true;
 
     try {
       if (!window.VJ_SUPABASE_ANON_KEY) throw new Error('Contact service is unavailable.');
@@ -49,7 +51,7 @@
       status.textContent = 'Could not send. Please email vjcloudtech@vjct.co.uk directly.';
       status.hidden = false;
       submitButton.disabled = false;
-      submitButton.textContent = 'Send Consultation Request';
+      submitButton.textContent = 'Send enquiry';
     }
   });
 })();
