@@ -240,3 +240,7 @@ section{padding:74px 0}
 #contactForm .content label{display:block;margin:12px 0 5px;color:#334e75;font-size:.84rem;font-weight:650}
 #contactForm .vj-input{display:block;width:100%;box-sizing:border-box;min-width:0}
 #contactForm #contactSubmit{margin-top:14px}
+
+#linkForm label{display:block;margin:12px 0 5px;color:#334e75;font-size:.84rem;font-weight:650}
+#linkForm input,#linkForm textarea{font:inherit;border:1px solid #c7d8f7;border-radius:9px}
+#linkForm input:focus,#linkForm textarea:focus{outline:3px solid #d5e5ff;border-color:#3574c5}
