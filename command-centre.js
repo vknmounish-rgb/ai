@@ -173,7 +173,7 @@
   if(busy)return;busy=true;runState.active=true;runState.total=1;runState.completed=0;runState.currentId=id;runState.results=[];render();
   try{
    await invokeAgent(id);runState.completed=1;runState.results.push({id,ok:true});
-   await refresh();if(current!=='reports')setView('reports');
+   await refresh().catch(()=>{});if(current!=='reports')setView('reports');
   }catch(e){
    runState.completed=1;runState.results.push({id,ok:false,message:e?.message||String(e)});
    await refresh().catch(()=>{});
