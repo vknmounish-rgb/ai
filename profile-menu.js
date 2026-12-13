@@ -2,6 +2,8 @@
    Credentials stay in Supabase Auth. Avatar objects are private and scoped to the user's UUID. */
 (() => {
   const ADMIN_EMAIL = 'vijaynellore@vjct.co.uk';
+  const COMMAND_CENTRE_ADMIN_EMAIL = 'vjcloudtech@vjct.co.uk';
+  const COMMAND_CENTRE_URL = 'https://app.vjct.co.uk/';
   const BUCKET = 'profile-avatars';
   const navWrap = document.querySelector('.nav-wrap');
   if (!navWrap || document.querySelector('.vj-auth-nav')) return;
@@ -12,9 +14,16 @@
   profileNavLink.href = 'profile.html';
   profileNavLink.textContent = 'My Profile';
   profileNavLink.hidden = true;
+  const commandCentreNavLink = document.createElement('a');
+  commandCentreNavLink.className = 'vj-command-centre-nav-link';
+  commandCentreNavLink.href = COMMAND_CENTRE_URL;
+  commandCentreNavLink.textContent = 'Command Centre';
+  commandCentreNavLink.hidden = true;
+  commandCentreNavLink.setAttribute('aria-label', 'Open the VJ CloudTech Command Centre');
   if (navLinks) {
     const contactLink = navLinks.querySelector('.btn');
     navLinks.insertBefore(profileNavLink, contactLink || null);
+    navLinks.insertBefore(commandCentreNavLink, contactLink || null);
   }
 
   const control = document.createElement('div');
@@ -83,6 +92,7 @@
       adminLink.hidden = true;
       profileLink.hidden = true;
       profileNavLink.hidden = true;
+      commandCentreNavLink.hidden = true;
       if (loginMenuLink) loginMenuLink.hidden = false;
       if (signupMenuLink) signupMenuLink.hidden = false;
       const topLoginLink = document.querySelector('[data-secure-login]');
@@ -98,6 +108,7 @@
     signOut.hidden = false;
     profileLink.hidden = false;
     profileNavLink.hidden = false;
+    commandCentreNavLink.hidden = true;
     if (loginMenuLink) loginMenuLink.hidden = true;
     if (signupMenuLink) signupMenuLink.hidden = true;
     const topLoginLink = document.querySelector('[data-secure-login]');
@@ -121,6 +132,20 @@
       } catch (_) {}
     }
     adminLink.hidden = !isAdminAal2;
+
+    // The Command Centre entry is shown only after the named administrator
+    // signs in and completes the existing Supabase TOTP MFA challenge.
+    let maySeeCommandCentre = false;
+    if (userEmail === COMMAND_CENTRE_ADMIN_EMAIL) {
+      try {
+        const [aal, factor] = await Promise.all([
+          window.VJSecureAuth.getAal(),
+          window.VJSecureAuth.getVerifiedTotp()
+        ]);
+        maySeeCommandCentre = aal.currentLevel === 'aal2' && !!factor;
+      } catch (_) {}
+    }
+    commandCentreNavLink.hidden = !maySeeCommandCentre;
   }
 
   async function initialise() {
