@@ -29,12 +29,7 @@ async function sha256(value: string) {
 }
 async function consumeLimit(req: Request, scope: string, maxHits: number, seconds: number) {
   const url = Deno.env.get("SUPABASE_URL");
-  const secret = Deno.env.get("SUPABASE_SECRET_KEYS");
-  const legacy = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  let serviceKey = legacy;
-  if (secret) {
-    try { serviceKey = JSON.parse(secret).default || serviceKey; } catch { /* use legacy key */ }
-  }
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!url || !serviceKey) throw new Error("Rate limiter is not configured");
   const keyHash = await sha256(getClientIp(req));
   const result = await fetch(`${url}/rest/v1/rpc/consume_api_rate_limit`, {
@@ -92,15 +87,15 @@ Deno.serve(async (req: Request) => {
     return response({ error: "Invalid conversation" }, 400, origin);
   }
 
-  const apiKey = Deno.env.get("OPENAI_API_KEY");
-  if (!apiKey) return response({ error: "AI service is not configured yet" }, 503, origin);
-
   try {
     const allowed = await consumeLimit(req, "vj-ai", 20, 600);
     if (!allowed) return response({ error: "Too many requests. Please wait a few minutes." }, 429, origin);
   } catch {
     return response({ error: "Service temporarily unavailable" }, 503, origin);
   }
+
+  const apiKey = Deno.env.get("OPENAI_API_KEY");
+  if (!apiKey) return response({ error: "AI service is not configured yet" }, 503, origin);
 
   try {
     const upstream = await fetch("https://api.openai.com/v1/chat/completions", {
