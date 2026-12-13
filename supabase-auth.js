@@ -68,16 +68,12 @@
         };
       }
 
-      // A pending TOTP factor means setup was started but never confirmed.
-      // Do not bypass MFA and do not delete the user's existing factor.
+      // An unverified factor is not eligible for a login challenge.
+      // Keep login separate from enrollment: never start or finish setup here.
       const pendingFactor = (await getTotpFactors()).find((item) => item.status === 'unverified');
       if (pendingFactor) {
-        return {
-          mode: 'enrollment_pending',
-          user,
-          factorId: pendingFactor.id,
-          factorName: pendingFactor.friendly_name || 'your authenticator'
-        };
+        await client.auth.signOut();
+        throw new Error('Your authenticator setup has not been verified yet. Complete authenticator setup first; after it is verified, future logins will ask for its code.');
       }
 
       // AAL2 being required without a readable verified factor must not
