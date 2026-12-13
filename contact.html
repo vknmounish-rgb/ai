@@ -1,5 +1,54 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Contact | VJ CloudTech</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="shared.css"></head><body>
+<!DOCTYPE html><html lang="en"><head><meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; frame-src 'none'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: https://images.unsplash.com https://xjgdybwdjpnfqehsrofq.supabase.co; connect-src 'self' https://xjgdybwdjpnfqehsrofq.supabase.co wss://xjgdybwdjpnfqehsrofq.supabase.co; form-action 'self'; upgrade-insecure-requests"><meta name="referrer" content="strict-origin-when-cross-origin"><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Contact | VJ CloudTech</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="shared.css"></head><body>
 <div class="topbar"><div class="container"><span>Contact Us</span></div></div>
 <nav class="navbar"><div class="container nav-wrap"><a href="/" class="brand"><span class="brand-logo" aria-hidden="true"><svg viewBox="0 0 64 64" role="img"><rect x="8" y="14" width="24" height="24" rx="5"></rect><rect x="32" y="26" width="24" height="24" rx="5"></rect><path d="M32 26V20a6 6 0 0 0-6-6h-6"></path><path d="M32 38v6a6 6 0 0 1-6 6h-6"></path></svg></span><span class="brand-wordmark"><span>VJ</span><span>CLOUDTECH</span></span></a><div class="nav-links"><a href="/">Home</a><a href="about.html">About</a><a href="services.html">Services</a><a href="industries.html">Industries</a><a href="ai-chat.html">AI Assistant</a><a class="btn" href="contact.html">Contact</a></div></div></nav>
-<section class="alt"><div class="container"><h1 class="section-title">Let’s Build Something Best-in-Class</h1><p class="section-sub">Send your details and our team will follow up quickly via email or WhatsApp.</p><div class="two-col"><article class="card"><img src="https://images.unsplash.com/photo-1488190211105-8b0e65b80b4e?auto=format&fit=crop&w=1200&q=80" alt="Contact"><div class="content"><h3>Direct Contact Channels</h3><p><strong>Email:</strong> <a href="mailto:vjcloudtech@vjct.co.uk">vjcloudtech@vjct.co.uk</a><br><strong>Phone:</strong> <a href="tel:+447563716225">+44 7563716225</a></p><p>For fastest response, use WhatsApp chat for immediate enquiry routing.</p><a class="btn" data-whatsapp-msg="Hello VJ CloudTech, I need a premium IT/SAP proposal." target="_blank" rel="noopener">Open WhatsApp</a></div></article><form class="card" id="contactForm"><div class="content"><h3>Request a Premium Consultation Temporarily unavailable</h3><input name="name" required placeholder="Full Name" class="vj-input" style="margin:8px 0"><input name="email" type="email" required placeholder="Business Email" class="vj-input" style="margin:8px 0"><input name="company" placeholder="Company" class="vj-input" style="margin:8px 0"><input name="phone" placeholder="Phone / WhatsApp" class="vj-input" style="margin:8px 0"><textarea name="message" rows="6" required placeholder="Tell us your goals, timeline, and current challenges" class="vj-input" style="margin:8px 0;border-radius:12px"></textarea><button class="btn" type="submit">Send Consultation Request</button></div></form></div></div></section>
-<footer class="footer">© 2026 VJ CloudTech.</footer><script src="main.js"></script></body></html>
+<section class="alt"><div class="container"><h1 class="section-title">Let’s Build Something Best-in-Class</h1><p class="section-sub">Send your details and our team will follow up quickly via email or WhatsApp.</p><div class="two-col"><article class="card"><img src="https://images.unsplash.com/photo-1488190211105-8b0e65b80b4e?auto=format&fit=crop&w=1200&q=80" alt="Contact"><div class="content"><h3>Direct Contact Channels</h3><p><strong>Email:</strong> <a href="mailto:vjcloudtech@vjct.co.uk">vjcloudtech@vjct.co.uk</a><br><strong>Phone:</strong> <a href="tel:+447563716225">+44 7563716225</a></p><p>For fastest response, use WhatsApp chat for immediate enquiry routing.</p><a class="btn" data-whatsapp-msg="Hello VJ CloudTech, I need a premium IT/SAP proposal." target="_blank" rel="noopener">Open WhatsApp</a></div></article><form class="card" id="contactForm" method="POST"><div class="content"><h3>Request a Premium Consultation Temporarily unavailable</h3><input name="name" required placeholder="Full Name" class="vj-input" style="margin:8px 0"><input name="email" type="email" required placeholder="Business Email" class="vj-input" style="margin:8px 0"><input name="company" placeholder="Company" class="vj-input" style="margin:8px 0"><input name="phone" placeholder="Phone / WhatsApp" class="vj-input" style="margin:8px 0"><input type="hidden" name="_subject" value="New VJ CloudTech website enquiry"><input type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px"><textarea name="message" rows="6" required placeholder="Tell us your goals, timeline, and current challenges" class="vj-input" style="margin:8px 0;border-radius:12px"></textarea><button class="btn" id="contactSubmit" type="submit">Send Consultation Request</button><p id="contactFormStatus" role="status" aria-live="polite" hidden style="margin-top:12px"></p></div></form></div></div></section>
+<footer class="footer">© 2026 VJ CloudTech.</footer>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script>
+<script src="supabase-config.js"></script>
+<script src="supabase-auth.js"></script>
+<script src="profile-menu.js"></script>
+<script src="main.js"></script>
+<script>
+(() => {
+  const form = document.getElementById('contactForm');
+  const submitButton = document.getElementById('contactSubmit');
+  const status = document.getElementById('contactFormStatus');
+  if (!form || !submitButton || !status) return;
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (!form.reportValidity()) return;
+
+    submitButton.disabled = true;
+    submitButton.textContent = 'Sending…';
+    status.hidden = true;
+
+    try {
+      if (!window.VJ_SUPABASE_ANON_KEY) throw new Error('Contact service is unavailable.');
+      const payload = Object.fromEntries(new FormData(form).entries());
+      const response = await fetch('https://xjgdybwdjpnfqehsrofq.supabase.co/functions/v1/notify-lead', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'apikey': window.VJ_SUPABASE_ANON_KEY
+        },
+        body: JSON.stringify(payload)
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || result.ok !== true) {
+        throw new Error(result.error || 'The enquiry could not be sent.');
+      }
+
+      form.reset();
+      submitButton.textContent = 'Sent';
+      status.textContent = 'Sent. Your enquiry has been received.';
+      status.hidden = false;
+    } catch (_) {
+      status.textContent = 'Could not send. Please email vjcloudtech@vjct.co.uk directly.';
+      status.hidden = false;
+      submitButton.disabled = false;
+      submitButton.textContent = 'Send Consultation Request';
+    }
+  });
+})();
+</script></body></html>
