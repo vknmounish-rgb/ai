@@ -54,11 +54,12 @@
       // A password sign-in must not inherit an earlier AAL2 state as a way
       // to skip this login's authenticator confirmation.
       const factor = await getVerifiedTotp();
-      if (!factor) return { mode: 'offer', user };
+      // Accounts without an enrolled authenticator can sign in normally.
+      // MFA setup is managed separately, not offered during the login flow.
+      if (!factor) return { mode: 'ok', user };
 
-      // Return the verified factor only. Create the challenge when the user
-      // submits the code so it is as fresh as possible.
-      return { mode: 'challenge', user, factorId: factor.id };
+      // Existing enrolled users must confirm a fresh code from their authenticator.
+      return { mode: 'challenge', user, factorId: factor.id, factorName: factor.friendly_name || 'your chosen authenticator' };
     },
     async beginTotpEnrollment() {
       const { data: listed, error: listError } = await client.auth.mfa.listFactors();
