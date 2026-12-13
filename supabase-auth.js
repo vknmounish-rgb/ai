@@ -54,9 +54,52 @@
         await client.auth.signOut();
         throw new Error('Verify your email address before signing in. Check your inbox for the confirmation code.');
       }
-      // Standard password-only website sign-in. No authenticator challenge or
-      // enrollment is started from the login page.
-      return { mode: 'ok', user };
+
+      // VJ CloudTech accepts exactly one TOTP factor and no phone MFA factors.
+      // The TOTP secret is added to Zoho OneAuth by scanning the QR code.
+      const { data: listed, error: listError } = await client.auth.mfa.listFactors();
+      if (listError) throw listError;
+      const totp = listed.totp || [];
+      const phone = listed.phone || [];
+      if (phone.length > 0 || totp.length > 1) {
+        await client.auth.signOut();
+        throw new Error('This account has more than one authenticator factor. Sign-in is blocked until support helps reset the extra factor. Contact vjcloudtech@vjct.co.uk.');
+      }
+
+      const verified = totp.find((factor) => factor.status === 'verified');
+      if (verified) {
+        const { data: challenge, error: challengeError } = await client.auth.mfa.challenge({ factorId: verified.id });
+        if (challengeError) throw challengeError;
+        return {
+          mode: 'challenge',
+          user,
+          factorId: verified.id,
+          challengeId: challenge.id,
+          factorName: 'Zoho OneAuth'
+        };
+      }
+
+      // Replace only a single abandoned, unverified setup. Verified factors are
+      // never silently removed or replaced.
+      const pending = totp.find((factor) => factor.status === 'unverified');
+      if (pending) {
+        const { error: removeError } = await client.auth.mfa.unenroll({ factorId: pending.id });
+        if (removeError) throw removeError;
+      }
+
+      const { data: setup, error: setupError } = await client.auth.mfa.enroll({
+        factorType: 'totp',
+        issuer: 'VJ CloudTech',
+        friendlyName: 'VJ CloudTech - OneAuth'
+      });
+      if (setupError) throw setupError;
+      return {
+        mode: 'enroll',
+        user,
+        factorId: setup.id,
+        qrCode: setup.totp.qr_code,
+        secret: setup.totp.secret
+      };
     },
     async beginTotpEnrollment() {
       const { data: listed, error: listError } = await client.auth.mfa.listFactors();
@@ -75,7 +118,7 @@
     },
     async verifyTotpEnrollment(factorId, code) {
       const otp = String(code || '').trim();
-      if (!/^\d{6,8}$/.test(otp)) throw new Error('Enter the current 6-digit code from Microsoft Authenticator.');
+      if (!/^\d{6,8}$/.test(otp)) throw new Error('Enter the current 6-digit code from Zoho OneAuth.');
       const { data: challenge, error: challengeError } = await client.auth.mfa.challenge({ factorId });
       if (challengeError) throw challengeError;
       const { error } = await client.auth.mfa.verify({ factorId, challengeId: challenge.id, code: otp });
@@ -101,7 +144,7 @@
     },
     async verifyCode(_factorId, _challengeId, code) {
       const otp = String(code || '').trim();
-      if (!/^\d{6,8}$/.test(otp)) throw new Error('Enter the current code from your authenticator app.');
+      if (!/^\d{6,8}$/.test(otp)) throw new Error('Enter the current code from Zoho OneAuth.');
 
       // Re-read the signed-in user's verified factor instead of trusting a
       // factor ID carried through the page state. This prevents an empty,
