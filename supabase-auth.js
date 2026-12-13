@@ -85,10 +85,14 @@
       if (pending) {
         return {
           mode: 'pending',
+          user,
           factorId: pending.id,
           factorName: 'Zoho OneAuth'
         };
       }
+
+      // MFA is optional for standard accounts; the authorised administrator must use TOTP.
+      if ((user.email || '').toLowerCase() !== ADMIN_EMAIL) return { mode: 'ok', user };
 
       const { data: setup, error: setupError } = await client.auth.mfa.enroll({
         factorType: 'totp',
