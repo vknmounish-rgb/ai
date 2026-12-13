@@ -257,16 +257,12 @@ Deno.serve(async (req: Request) => {
     const citations = research.citations;
     const result = { model: research.model };
 
-    const output = Array.isArray(result.output) ? result.output : [];
-    const text = output.flatMap((item: any) => item.type === "message" ? (item.content || []).filter((c: any) => c.type === "output_text").map((c: any) => c.text || "") : []).join("\n").trim();
-    if (!text) throw new Error("The research provider returned no report.");
-    const citations = output.flatMap((item: any) => item.type === "message" ? (item.content || []).flatMap((c: any) => c.annotations || []).filter((a: any) => a.type === "url_citation").map((a: any) => ({ url: a.url, title: a.title })) : []);
     const finishedAt = new Date().toISOString();
     await rest(url, restKey, restToken, "reports", "POST", [{
       report_type: agentId === "VJCT-ORCHESTRATOR-001" ? "coordinator_daily" : "agent_research",
       title: agent.name + " — Research Report",
       content: { markdown: text, citations, model: result.model || "unknown", provider: selectedProvider },
-      verification_notes: ["Web research executed by Responses API web_search.", "All findings require human verification before commercial decisions."],
+      verification_notes: ["Web research executed by " + selectedProvider + " with provider search grounding.", "All findings require human verification before commercial decisions."],
       generated_by_agent: agentId,
       generated_at: finishedAt,
       ...(user?.id ? { created_by: user.id } : {}),
