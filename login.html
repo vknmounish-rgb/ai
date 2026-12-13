@@ -6,26 +6,60 @@
 <title>Secure Login | VJ CloudTech</title><link rel="stylesheet" href="shared.css">
 <style>
 .auth-card{max-width:520px;margin:50px auto;padding:28px;background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow)}
+.auth-shell{min-height:100vh;display:grid;place-items:center;padding:24px;background:linear-gradient(135deg,#f4f8ff 0%,#eaf1ff 50%,#f8fbff 100%)}
+.auth-card{width:100%;margin:0;max-width:480px;padding:clamp(22px,5vw,38px);border-radius:22px}
+.auth-brand{display:flex;align-items:center;gap:10px;color:#17417c;font-weight:750;letter-spacing:.02em;text-decoration:none}
+.auth-brand-mark{display:grid;place-items:center;width:38px;height:38px;border-radius:12px;background:#e8f0ff;color:#17417c;font-weight:800}
+.auth-card h1{margin:22px 0 8px;font-size:clamp(1.7rem,4vw,2.1rem);letter-spacing:-.03em}
+.auth-intro{color:#52627b;line-height:1.55;margin:0 0 20px}
+.auth-card input{box-sizing:border-box}
+.auth-card input:focus{outline:3px solid #d5e5ff;border-color:#3574c5}
+.auth-card .btn{width:100%;min-height:46px}
+.auth-links{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:16px;font-size:.94rem}
+.auth-panel{margin-top:20px;padding:18px;border:1px solid #dce7f8;border-radius:16px;background:#f8fbff}
+.auth-panel h2{margin:0 0 8px;font-size:1.2rem}
+.auth-panel p{color:#52627b;line-height:1.5}
+.auth-panel button{width:100%;min-height:44px}
+.auth-qr{display:block;max-width:220px;width:100%;margin:14px auto;padding:10px;background:white;border:1px solid #dce7f8;border-radius:12px}
+.auth-secret{display:block;overflow-wrap:anywhere;padding:10px;background:#fff;border:1px dashed #aebfda;border-radius:8px;font-family:monospace}
+.auth-status{padding:0 2px}
+@media(max-width:480px){.auth-shell{padding:14px}.auth-card{padding:22px}.auth-links{flex-direction:column}}
 .auth-card label{display:block;margin:14px 0 6px;font-weight:600}
 .auth-card input{width:100%;padding:12px;border:1px solid #c7d8f7;border-radius:9px;font:inherit}
 .auth-card button{margin-top:18px}.password-field{display:flex;gap:8px;align-items:stretch}.password-field input{flex:1;min-width:0}.password-field .password-toggle{margin-top:0;padding:0 14px;border:1px solid #c7d8f7;border-radius:9px;background:#f3f7ff;color:#173b72;cursor:pointer}.auth-status{min-height:24px;color:#9b2525;margin-top:14px}
-</style></head><body><main class="auth-card">
-<a href="/">← VJ CloudTech</a><h1>Secure account login</h1>
-<p>Sign in with your email and password. An authenticator code is requested only if you have connected an authenticator to your account.</p>
+</style></head><body><div class="auth-shell"><main class="auth-card">
+<a class="auth-brand" href="/"><span class="auth-brand-mark">VJ</span><span>VJ CLOUDTECH</span></a><h1>Welcome back</h1>
+<p class="auth-intro">Sign in securely to continue to your VJ CloudTech account.</p>
 <form id="loginForm">
 <label for="email">Email</label><input id="email" type="email" autocomplete="username" required>
 <label for="password">Password</label><div class="password-field"><input id="password" type="password" autocomplete="current-password" required><button id="togglePassword" type="button" class="password-toggle" aria-label="Show password" aria-pressed="false">Show</button></div>
 <button id="signInButton" class="btn" type="submit">Sign in</button>
 </form>
-<p><a href="forgot-password.html">Forgot password?</a></p>
+<div class="auth-links"><a href="forgot-password.html">Forgot password?</a><a href="signup.html">Create an account</a></div>
 <section id="mfaStep" hidden>
 <h2>Two-step verification</h2><p>Open your authenticator app and enter its current code.</p>
 <label for="otp">Authenticator code</label><input id="otp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,8}" maxlength="8" placeholder="6-digit code">
 <button id="verifyButton" class="btn" type="button">Verify and continue</button>
 </section>
+<section id="mfaOffer" class="auth-panel" hidden>
+<h2>Add another layer of security?</h2>
+<p>Protect your account with Microsoft Authenticator, Google Authenticator or another compatible app. You can choose to set it up now or do it later.</p>
+<button id="setupMfaButton" class="btn" type="button">Set up authenticator</button>
+<button id="skipMfaButton" class="btn" type="button" style="background:#fff;color:#17417c;border:1px solid #c7d8f7">Maybe later</button>
+</section>
+<section id="mfaEnroll" class="auth-panel" hidden>
+<h2>Connect your authenticator</h2>
+<p>Scan this QR code in Microsoft Authenticator. If scanning is unavailable, enter the setup key manually.</p>
+<img id="enrollQr" class="auth-qr" alt="Authenticator setup QR code">
+<p><strong>Manual setup key</strong></p><code id="enrollSecret" class="auth-secret"></code>
+<label for="enrollCode">Enter the 6-digit code from your app</label>
+<input id="enrollCode" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="000000">
+<button id="confirmMfaButton" class="btn" type="button">Verify and enable</button>
+<button id="cancelMfaButton" class="btn" type="button" style="background:#fff;color:#17417c;border:1px solid #c7d8f7">Cancel setup</button>
+</section>
 <p id="status" class="auth-status" role="status" aria-live="polite"></p>
-<p><a href="signup.html">Create an account</a> · <a href="contact.html">Contact VJ CloudTech</a></p>
-</main>
+<p class="auth-intro" style="text-align:center;margin-top:22px;font-size:.9rem">Protected sign-in · <a href="contact.html">Need help?</a></p>
+</main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script>
 <script src="supabase-config.js"></script><script src="supabase-auth.js"></script>
 <script>
@@ -34,6 +68,30 @@
  const form=document.getElementById('loginForm'),step=document.getElementById('mfaStep');
  const status=document.getElementById('status'),button=document.getElementById('signInButton');
  const otp=document.getElementById('otp');
+ const offer=document.getElementById('mfaOffer'),enrollPanel=document.getElementById('mfaEnroll');
+ let enrollmentFactorId=null;
+ function showPanel(panel){offer.hidden=true;enrollPanel.hidden=true;step.hidden=true;form.hidden=true;panel.hidden=false;}
+ async function completeSignIn(user){status.textContent='Signed in successfully.';location.replace((user?.email||'').toLowerCase()===VJSecureAuth.ADMIN_EMAIL?'link-storage.html':'index.html');}
+ document.getElementById('setupMfaButton').addEventListener('click',async()=>{
+  const b=document.getElementById('setupMfaButton');b.disabled=true;status.textContent='Preparing secure authenticator setup…';
+  try{
+   const setup=await VJSecureAuth.beginTotpEnrollment();enrollmentFactorId=setup.factorId;
+   document.getElementById('enrollQr').src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(setup.qrCode);
+   document.getElementById('enrollSecret').textContent=setup.secret;
+   showPanel(enrollPanel);status.textContent='';
+  }catch(error){showError(error);b.disabled=false;}
+ });
+ document.getElementById('confirmMfaButton').addEventListener('click',async()=>{
+  const b=document.getElementById('confirmMfaButton');b.disabled=true;status.textContent='Verifying authenticator…';
+  try{const result=await VJSecureAuth.verifyTotpEnrollment(enrollmentFactorId,document.getElementById('enrollCode').value);await completeSignIn(result.data.user);}
+  catch(error){showError(error);b.disabled=false;document.getElementById('enrollCode').select();}
+ });
+ document.getElementById('cancelMfaButton').addEventListener('click',async()=>{
+  const b=document.getElementById('cancelMfaButton');b.disabled=true;
+  try{await VJSecureAuth.cancelTotpEnrollment(enrollmentFactorId);enrollmentFactorId=null;enrollPanel.hidden=true;await completeSignIn(pending.user);}
+  catch(error){showError(error);b.disabled=false;}
+ });
+ document.getElementById('skipMfaButton').addEventListener('click',()=>completeSignIn(pending.user));
  const password=document.getElementById('password'),togglePassword=document.getElementById('togglePassword');
  togglePassword.addEventListener('click',()=>{const visible=password.type==='password';password.type=visible?'text':'password';togglePassword.textContent=visible?'Hide':'Show';togglePassword.setAttribute('aria-label',visible?'Hide password':'Show password');togglePassword.setAttribute('aria-pressed',String(visible));});
  function showError(error){status.textContent=error?.message||String(error);}
@@ -43,7 +101,8 @@
   try{
    if(!window.VJSecureAuth)throw new Error(window.vjAuthError||'Secure login is unavailable.');
    pending=await VJSecureAuth.startSignIn(document.getElementById('email').value,document.getElementById('password').value);
-   if(pending.mode==='ok'){nextPage(pending.user);return;}
+   if(pending.mode==='ok'){await completeSignIn(pending.user);return;}
+   if(pending.mode==='offer'){showPanel(offer);status.textContent='';return;}
    form.hidden=true;step.hidden=false;otp.focus();status.textContent='';
   }catch(error){showError(error);button.disabled=false;}
  });
@@ -52,7 +111,7 @@
   try{
    if(!pending)throw new Error('Your sign-in step expired. Please sign in again.');
    await VJSecureAuth.verifyCode(pending.factorId,null,otp.value);
-   nextPage(pending.user);
+   await completeSignIn(pending.user);
   }catch(error){showError(error);verify.disabled=false;otp.select();}
  });
 })();
