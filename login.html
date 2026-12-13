@@ -57,31 +57,57 @@
 <script src="supabase-config.js"></script><script src="supabase-auth.js"></script>
 <script>
 (() => {
- const form=document.getElementById('loginForm');
- const status=document.getElementById('status');
- const button=document.getElementById('signInButton');
- const password=document.getElementById('password');
- const togglePassword=document.getElementById('togglePassword');
- togglePassword.addEventListener('click',()=>{
+ let pending=null,enrollmentFactorId=null;
+ const $=id=>document.getElementById(id);
+ const form=$('loginForm'),status=$('status'),button=$('signInButton');
+ const mfaStep=$('mfaStep'),mfaEnroll=$('mfaEnroll'),password=$('password');
+ const toggle=$('togglePassword');
+ function showError(error){status.textContent=error?.message||String(error);}
+ async function finish(){status.textContent='OneAuth verification complete. Redirecting…';location.replace('/');}
+ toggle.addEventListener('click',()=>{
   const visible=password.type==='password';
   password.type=visible?'text':'password';
-  togglePassword.textContent=visible?'Hide':'Show';
-  togglePassword.setAttribute('aria-label',visible?'Hide password':'Show password');
-  togglePassword.setAttribute('aria-pressed',String(visible));
+  toggle.textContent=visible?'Hide':'Show';
+  toggle.setAttribute('aria-label',visible?'Hide password':'Show password');
+  toggle.setAttribute('aria-pressed',String(visible));
  });
  form.addEventListener('submit',async event=>{
-  event.preventDefault();
-  button.disabled=true;
-  status.textContent='Checking your password and OneAuth status…';
+  event.preventDefault();button.disabled=true;status.textContent='Checking your password and OneAuth status…';
   try{
-   if(!window.VJSecureAuth) throw new Error(window.vjAuthError||'Secure login is unavailable.');
-   await VJSecureAuth.startSignIn(document.getElementById('email').value,password.value);
-   status.textContent='OneAuth verification complete.';
-   location.replace('/');
-  }catch(error){
-   status.textContent=error?.message||String(error);
-   button.disabled=false;
-  }
+   if(!window.VJSecureAuth)throw new Error(window.vjAuthError||'Secure login is unavailable.');
+   pending=await VJSecureAuth.startSignIn($('email').value,password.value);
+   form.hidden=true;
+   if(pending.mode==='enroll'){
+    enrollmentFactorId=pending.factorId;
+    $('enrollQr').src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(pending.qrCode);
+    $('enrollSecret').textContent=pending.secret;
+    mfaEnroll.hidden=false;
+    $('enrollCode').focus();
+    status.textContent='Install OneAuth, scan the QR code, and verify the code to finish setting up your account.';
+   }else if(pending.mode==='challenge'){
+    mfaStep.hidden=false;
+    $('otp').focus();
+    status.textContent='Enter the current code from your OneAuth app.';
+   }else{
+    throw new Error('Unexpected authentication state. Please try again.');
+   }
+  }catch(error){showError(error);form.hidden=false;button.disabled=false;}
+ });
+ $('confirmMfaButton').addEventListener('click',async()=>{
+  const b=$('confirmMfaButton');b.disabled=true;status.textContent='Verifying your OneAuth setup…';
+  try{
+   const result=await VJSecureAuth.verifyTotpEnrollment(enrollmentFactorId,$('enrollCode').value);
+   if(!result?.data?.user)throw new Error('OneAuth was verified, but your account session could not be confirmed. Sign in again.');
+   await finish();
+  }catch(error){showError(error);b.disabled=false;$('enrollCode').select();}
+ });
+ $('verifyButton').addEventListener('click',async()=>{
+  const b=$('verifyButton');b.disabled=true;status.textContent='Verifying OneAuth code…';
+  try{
+   if(!pending||pending.mode!=='challenge')throw new Error('Your verification step expired. Sign in again.');
+   await VJSecureAuth.verifyCode(pending.factorId,pending.challengeId,$('otp').value);
+   await finish();
+  }catch(error){showError(error);b.disabled=false;$('otp').select();}
  });
 })();
 </script></body></html>
