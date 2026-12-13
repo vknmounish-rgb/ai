@@ -55,11 +55,51 @@
       if (aal.currentLevel === 'aal2') return { mode: 'ok', user };
 
       const factor = await getVerifiedTotp();
-      if (!factor) return { mode: 'ok', user };
+      if (!factor) return { mode: 'offer', user };
 
       // Return the verified factor only. Create the challenge when the user
       // submits the code so it is as fresh as possible.
       return { mode: 'challenge', user, factorId: factor.id };
+    },
+    async beginTotpEnrollment() {
+      const { data: listed, error: listError } = await client.auth.mfa.listFactors();
+      if (listError) throw listError;
+      const verified = (listed.totp || []).find((factor) => factor.status === 'verified');
+      if (verified) throw new Error('An authenticator is already connected to this account. Sign out and sign in again to verify it.');
+
+      // Remove abandoned, unverified setup attempts so the company account can
+      // start a clean enrollment instead of reusing an expired QR/secret.
+      for (const factor of (listed.totp || []).filter((item) => item.status !== 'verified')) {
+        const { error } = await client.auth.mfa.unenroll({ factorId: factor.id });
+        if (error) throw error;
+      }
+      const { data, error } = await client.auth.mfa.enroll({
+        factorType: 'totp',
+        friendlyName: 'VJ CloudTech authenticator'
+      });
+      if (error) throw error;
+      return { factorId: data.id, qrCode: data.totp.qr_code, secret: data.totp.secret };
+    },
+    async verifyTotpEnrollment(factorId, code) {
+      const otp = String(code || '').trim();
+      if (!/^\\d{6,8}$/.test(otp)) throw new Error('Enter the current 6-digit code from Microsoft Authenticator.');
+      const { data: challenge, error: challengeError } = await client.auth.mfa.challenge({ factorId });
+      if (challengeError) throw challengeError;
+      const { error } = await client.auth.mfa.verify({ factorId, challengeId: challenge.id, code: otp });
+      if (error) throw error;
+      const aal = await getAal();
+      if (aal.currentLevel !== 'aal2') throw new Error('Authenticator setup was not confirmed. Please try again.');
+      return client.auth.getUser();
+    },
+    async cancelTotpEnrollment(factorId) {
+      if (!factorId) return;
+      const { data, error } = await client.auth.mfa.listFactors();
+      if (error) throw error;
+      const pending = (data.totp || []).find((factor) => factor.id === factorId && factor.status !== 'verified');
+      if (pending) {
+        const { error: removeError } = await client.auth.mfa.unenroll({ factorId });
+        if (removeError) throw removeError;
+      }
     },
     async challengeFactor(factorId) {
       const { data, error } = await client.auth.mfa.challenge({ factorId });
