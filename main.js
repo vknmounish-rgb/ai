@@ -1,19 +1,14 @@
 const SITE_CONFIG = {
   email: 'vjcloudtech@vjct.co.uk',
   phoneInternational: '447563716225',
-  notifyWebhook: 'https://hooks.zapier.com/hooks/catch/26526447/ucfeqg8/',
-  aiEndpoint: window.VJ_AI_ENDPOINT || '',
-  aiModel: window.VJ_AI_MODEL || ''
+  supabaseUrl: 'https://xjgdybwdjpnfqehsrofq.supabase.co',
+  supabaseAnonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhqZ2R5YndkanBmZnFlaHNyb2ZxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzMTM4MzcsImV4cCI6MjExMTg4OTgzN30.PXv0-ae3vDrJ48SOi3sFiv905jsAVtVDJhOhe0UVeoc'
 };
 
 let chatHistory = [];
 let aiUnavailable = false;
 
-function pingZapierWebhook() {
-  fetch('https://hooks.zapier.com/hooks/catch/26526447/ucfeqg8/').catch(() => {});
-}
-
-async function fetchWithTimeout(url, options, timeoutMs = 8000) {
+async function fetchWithTimeout(url, options, timeoutMs = 25000) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -21,33 +16,6 @@ async function fetchWithTimeout(url, options, timeoutMs = 8000) {
   } finally {
     clearTimeout(timer);
   }
-}
-
-async function sendNotification(eventType, payload = {}) {
-  if (!SITE_CONFIG.notifyWebhook) return;
-  const body = {
-    eventType,
-    page: location.pathname,
-    timestamp: new Date().toISOString(),
-    ...payload
-  };
-
-  try {
-    await fetch(SITE_CONFIG.notifyWebhook, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body)
-    });
-  } catch (_) {
-    // no-op in static mode
-  }
-}
-
-function initSiteTracking() {
-  sendNotification('visitor_open', {
-    userAgent: navigator.userAgent,
-    referrer: document.referrer || 'direct'
-  });
 }
 
 function appendMessage(text, role, bodyEl) {
@@ -91,35 +59,22 @@ async function sendMessage(vjInput, vjBody) {
   botDiv.textContent = 'VJ AI is typing...';
   vjBody.appendChild(botDiv);
 
-  const emailMatch = message.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
-  const phoneMatch = message.match(/(?:\+?\d[\d\s().-]{7,}\d)/);
-
-  await sendNotification('ai_message', {
-    message,
-    messagePreview: message.slice(0, 140),
-    contactEmail: emailMatch ? emailMatch[0] : '',
-    contactPhone: phoneMatch ? phoneMatch[0] : ''
-  });
-
   const payload = {
-    message,
-    model: SITE_CONFIG.aiModel || undefined,
     messages: [...chatHistory, { role: 'user', content: message }]
   };
 
-  if (!SITE_CONFIG.aiEndpoint || aiUnavailable) {
-    botDiv.textContent = localPreviewReply(message);
-    return;
-  }
-
   try {
-    const resp = await fetchWithTimeout(SITE_CONFIG.aiEndpoint, {
+    const resp = await fetchWithTimeout(`${SITE_CONFIG.supabaseUrl}/functions/v1/vj-ai`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'apikey': SITE_CONFIG.supabaseAnonKey,
+        'Authorization': `Bearer ${SITE_CONFIG.supabaseAnonKey}`
+      },
       body: JSON.stringify(payload)
-    }, 8000);
+    }, 25000);
 
-    if (!resp.ok) throw new Error('Network error');
+    if (!resp.ok) throw new Error('AI endpoint returned an error');
     const data = await resp.json();
     const reply = data.reply || data.output || (data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || localPreviewReply(message);
     botDiv.textContent = reply;
@@ -128,8 +83,7 @@ async function sendMessage(vjInput, vjBody) {
     chatHistory.push({ role: 'assistant', content: reply });
     if (chatHistory.length > 20) chatHistory = chatHistory.slice(-20);
   } catch {
-    aiUnavailable = true;
-    botDiv.textContent = localPreviewReply(message);
+    botDiv.textContent = 'The AI assistant is temporarily unavailable. Please email vjcloudtech@vjct.co.uk and our team will help.';
   }
 }
 
@@ -164,8 +118,6 @@ function whatsappLink(prefill) {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-  pingZapierWebhook();
-  initSiteTracking();
   initChatWidget();
 
   document.querySelectorAll('[data-whatsapp-msg]').forEach((el) => {
@@ -174,12 +126,35 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const form = document.getElementById('contactForm');
   if (form) {
+    const statusEl = document.getElementById('contactStatus');
+    const submitButton = form.querySelector('button[type="submit"]');
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
+      if (!form.reportValidity()) return;
+      if (statusEl) statusEl.textContent = 'Sending…';
+      if (submitButton) submitButton.disabled = true;
       const data = Object.fromEntries(new FormData(form).entries());
-      await sendNotification('contact_form_submit', data);
-      alert('Thanks! Your request was sent. We will contact you shortly on email/WhatsApp.');
-      form.reset();
+      try {
+        const resp = await fetch(`${SITE_CONFIG.supabaseUrl}/functions/v1/notify-lead`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'apikey': SITE_CONFIG.supabaseAnonKey,
+            'Authorization': `Bearer ${SITE_CONFIG.supabaseAnonKey}`
+          },
+          body: JSON.stringify(data)
+        });
+        const result = await resp.json().catch(() => ({}));
+        if (!resp.ok || result.ok !== true) {
+          throw new Error(result.error || 'We could not send your request. Please try again.');
+        }
+        if (statusEl) statusEl.textContent = 'Sent';
+        form.reset();
+      } catch (error) {
+        if (statusEl) statusEl.textContent = error.message || 'Unable to send. Please email vjcloudtech@vjct.co.uk.';
+      } finally {
+        if (submitButton) submitButton.disabled = false;
+      }
     });
   }
 });
