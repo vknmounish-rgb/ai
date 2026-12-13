@@ -89,3 +89,16 @@
 .cc-agent-actions{flex-wrap:wrap}
 .cc-agent-actions .cc-button{flex:1 1 130px}
 @media(max-width:640px){.cc-report{align-items:flex-start}.cc-report em{margin-left:0}.cc-agent-meta{line-height:1.6}}
+
+/* Daily agent updates and responsive action feedback */
+.cc-daily-panel{margin:14px 0}
+.cc-daily-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(235px,1fr));gap:10px}
+.cc-daily-item{min-width:0;padding:14px;border:1px solid var(--cc-line,#e1e8f0);border-radius:12px;background:#fff}
+.cc-daily-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.cc-daily-top strong{font-size:.84rem;line-height:1.4;color:#183657}
+.cc-daily-item>small{display:block;margin-top:7px;color:#6d8198;font-size:.72rem}
+.cc-daily-item p{margin:10px 0 0;color:#536b84;font-size:.76rem;line-height:1.55;overflow-wrap:anywhere}
+.cc-daily-foot{margin:12px 0 0;color:#73869b;font-size:.72rem;line-height:1.55}
+.cc-coordinator-item{border-style:dashed;background:#f8fbff}
+.cc-notice{position:relative;z-index:2}
+@media(max-width:640px){.cc-daily-grid{grid-template-columns:1fr}.cc-daily-top{align-items:flex-start}}
