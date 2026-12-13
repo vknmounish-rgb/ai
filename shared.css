@@ -211,3 +211,13 @@ section{padding:74px 0}
  .home-cta{padding:20px 0 55px}.cta-inner{align-items:flex-start;flex-direction:column;padding:29px 24px}.footer-main,.footer-bottom{align-items:flex-start;flex-direction:column}.footer-contact{flex-wrap:wrap}
  .home-refresh .nav-wrap{flex-direction:row;align-items:center}.home-refresh .brand-wordmark span:first-child{font-size:1.35rem}.home-refresh .brand-wordmark span:last-child{font-size:1rem}
 }
+
+/* Shared responsive navigation for all public pages */
+@media(max-width:980px){
+  body:not(.home-refresh) .nav-wrap{position:relative;flex-direction:row;align-items:center}
+  body:not(.home-refresh) .nav-toggle{display:inline-flex}
+  body:not(.home-refresh) .nav-links{display:none;position:absolute;top:calc(100% + 8px);left:0;right:0;z-index:500;align-items:stretch;gap:0;padding:10px;border:1px solid #e1e8f0;border-radius:13px;background:#fff;box-shadow:0 18px 40px #102b4b1c}
+  body:not(.home-refresh) .nav-links.is-open{display:flex;flex-direction:column}
+  body:not(.home-refresh) .nav-links a{padding:12px 13px}
+  body:not(.home-refresh) .nav-links .btn{margin-top:5px;text-align:center}
+}
