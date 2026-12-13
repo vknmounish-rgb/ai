@@ -48,7 +48,7 @@
  function lastExecution(agentId){return data.executions.find(e=>e.agent_id===agentId)||null;}
  function scheduleLabel(agent){
   if(!agent.enabled)return 'Paused';
-  const match=String(agent.schedule_cron||'').match(/^(\\d+)\\s+(\\d+)\\s+\\*\\s+\\*\\s+\\*$/);
+  const match=String(agent.schedule_cron||'').match(/^(\d+)\s+(\d+)\s+\*\s+\*\s+\*$/);
   if(!match)return agent.schedule_cron||'Not set';
   return match[2].padStart(2,'0')+':'+match[1].padStart(2,'0')+' · '+(agent.timezone||'Europe/London');
  }
