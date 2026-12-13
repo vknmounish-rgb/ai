@@ -3,7 +3,7 @@
 (() => {
   const ADMIN_EMAIL = 'vijaynellore@vjct.co.uk';
   const COMMAND_CENTRE_ADMIN_EMAIL = 'vjcloudtech@vjct.co.uk';
-  const COMMAND_CENTRE_URL = 'https://app.vjct.co.uk/';
+  const COMMAND_CENTRE_URL = '/command-centre.html';
   const BUCKET = 'profile-avatars';
   const navWrap = document.querySelector('.nav-wrap');
   if (!navWrap || document.querySelector('.vj-auth-nav')) return;
