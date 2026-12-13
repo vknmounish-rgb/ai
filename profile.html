@@ -55,6 +55,14 @@
  try{
   if(!window.VJSecureAuth||!client)throw new Error(window.vjAuthError||'Secure account service is unavailable.');
   const {data,error}=await client.auth.getUser();if(error)throw error;if(!data.user){location.replace('login.html');return;}
+  const {data:factorData,error:factorError}=await client.auth.mfa.listFactors();if(factorError)throw factorError;
+  const totpFactors=factorData.totp||[],phoneFactors=factorData.phone||[];
+  const assurance=await VJSecureAuth.getAal();
+  if(totpFactors.length!==1||totpFactors[0].status!=='verified'||phoneFactors.length!==0||assurance.currentLevel!=='aal2'){
+   await VJSecureAuth.signOut();
+   location.replace('login.html');
+   return;
+  }
   const user=data.user,meta=user.user_metadata||{};
   $('signedInEmail').textContent=user.email||'';
   $('fullName').value=meta.full_name||meta.name||'';
@@ -62,7 +70,7 @@
   $('phone').value=user.phone||meta.phone||'';originalPhone=user.phone||'';
   $('avatar').textContent=initials($('fullName').value,user.email);
   const factor=await VJSecureAuth.getVerifiedTotp();
-  $('mfaStatus').textContent=factor?'Authenticator connected. You will be asked for a code when you sign in.':'No verified authenticator is connected. You can add one from the sign-in page.';
+  $('mfaStatus').textContent=factor?'Zoho OneAuth connected. Exactly one verified authenticator is required for account access.':'No verified authenticator is connected. You can add one from the sign-in page.';
  }catch(error){message(error.message);if(error.message.toLowerCase().includes('session'))location.replace('login.html');}
  form.addEventListener('submit',async event=>{
   event.preventDefault();save.disabled=true;message('Saving your profile…');
