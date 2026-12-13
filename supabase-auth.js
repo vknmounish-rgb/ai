@@ -81,7 +81,7 @@
     },
     async verifyTotpEnrollment(factorId, code) {
       const otp = String(code || '').trim();
-      if (!/^\\d{6,8}$/.test(otp)) throw new Error('Enter the current 6-digit code from Microsoft Authenticator.');
+      if (!/^\d{6,8}$/.test(otp)) throw new Error('Enter the current 6-digit code from Microsoft Authenticator.');
       const { data: challenge, error: challengeError } = await client.auth.mfa.challenge({ factorId });
       if (challengeError) throw challengeError;
       const { error } = await client.auth.mfa.verify({ factorId, challengeId: challenge.id, code: otp });
