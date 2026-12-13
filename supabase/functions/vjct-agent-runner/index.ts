@@ -35,6 +35,130 @@ async function rest(url: string, key: string, token: string, path: string, metho
   if (!response.ok) throw new Error("Database request failed (" + response.status + ")");
   return text ? JSON.parse(text) : null;
 }
+
+async function readProviderError(response: Response, provider: string): Promise<never> {
+  const raw = await response.text();
+  let detail = raw.slice(0, 500);
+  try {
+    const parsed = JSON.parse(raw);
+    detail = String(parsed?.error?.message || parsed?.message || detail);
+  } catch { /* Keep bounded raw response. */ }
+  throw new Error(provider + " HTTP " + response.status + (detail ? ": " + detail.slice(0, 350) : ""));
+}
+
+function collectUrls(value: string, provider: string): Array<{url:string;title:string}> {
+  const found: Array<{url:string;title:string}> = [];
+  const matches = value.match(/https?:\/\/[^\s<>)\]"']+/g) || [];
+  for (const url of matches) {
+    const clean = url.replace(/[.,;:!?]+$/, "");
+    if (!found.some(item => item.url === clean)) found.push({ url: clean, title: provider + " source" });
+  }
+  return found;
+}
+
+async function runGeminiResearch(prompt: string): Promise<{text:string;citations:Array<{url:string;title:string}>;model:string}> {
+  const apiKey = Deno.env.get("GEMINI_API_KEY") || "";
+  if (!apiKey) throw new Error("GEMINI_API_KEY is not configured.");
+  const model = Deno.env.get("GEMINI_AGENT_MODEL") || "gemini-3.8-flash";
+  const response = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+    signal: AbortSignal.timeout(45000),
+    body: JSON.stringify({
+      model,
+      input: prompt,
+      tools: [{ type: "google_search" }]
+    })
+  });
+  if (!response.ok) await readProviderError(response, "Gemini");
+  const result = await response.json();
+  let text = String(result.output_text || "").trim();
+  const citations: Array<{url:string;title:string}> = [];
+  for (const step of (Array.isArray(result.steps) ? result.steps : [])) {
+    if (step.type !== "model_output" || !Array.isArray(step.content)) continue;
+    for (const block of step.content) {
+      if (!text && block.type === "text" && block.text) text += String(block.text);
+      for (const annotation of (Array.isArray(block.annotations) ? block.annotations : [])) {
+        if (annotation.type === "url_citation" && annotation.url) {
+          citations.push({ url: String(annotation.url), title: String(annotation.title || "Gemini source") });
+        }
+      }
+    }
+  }
+  text = text.trim();
+  if (!text) throw new Error("Gemini returned no completed research text.");
+  for (const item of collectUrls(text, "Gemini")) {
+    if (!citations.some(existing => existing.url === item.url)) citations.push(item);
+  }
+  return { text, citations, model: String(result.model || model) };
+}
+
+async function runGroqResearch(prompt: string): Promise<{text:string;citations:Array<{url:string;title:string}>;model:string}> {
+  const apiKey = Deno.env.get("GROQ_API_KEY") || "";
+  if (!apiKey) throw new Error("GROQ_API_KEY is not configured.");
+  const model = Deno.env.get("GROQ_AGENT_MODEL") || "openai/gpt-oss-120b";
+  const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+    method: "POST",
+    headers: { "Authorization": "Bearer " + apiKey, "Content-Type": "application/json" },
+    signal: AbortSignal.timeout(45000),
+    body: JSON.stringify({
+      model,
+      messages: [{ role: "user", content: prompt }],
+      tools: [{ type: "browser_search" }],
+      tool_choice: "required",
+      reasoning_effort: "low",
+      temperature: 1,
+      max_completion_tokens: 4096,
+      stream: false
+    })
+  });
+  if (!response.ok) await readProviderError(response, "Groq");
+  const result = await response.json();
+  const message = result?.choices?.[0]?.message;
+  const text = String(message?.content || "").trim();
+  if (!text) throw new Error("Groq returned no completed research text.");
+  const citations: Array<{url:string;title:string}> = [];
+  const executed = Array.isArray(message?.executed_tools) ? message.executed_tools : [];
+  for (const tool of executed) {
+    const output = String(tool?.output || "");
+    for (const item of collectUrls(output, "Groq")) {
+      if (!citations.some(existing => existing.url === item.url)) citations.push(item);
+    }
+  }
+  for (const item of collectUrls(text, "Groq")) {
+    if (!citations.some(existing => existing.url === item.url)) citations.push(item);
+  }
+  return { text, citations, model: String(result.model || model) };
+}
+
+async function runOpenAIResearch(prompt: string, domains?: string[]): Promise<{text:string;citations:Array<{url:string;title:string}>;model:string}> {
+  const apiKey = Deno.env.get("OPENAI_API_KEY") || "";
+  if (!apiKey) throw new Error("OPENAI_API_KEY is not configured.");
+  const tool: Record<string, unknown> = { type: "web_search", search_context_size: "medium" };
+  if (domains?.length) tool.filters = { allowed_domains: domains };
+  const model = Deno.env.get("VJCT_AGENT_MODEL") || "gpt-4.1";
+  const response = await fetch("https://api.openai.com/v1/responses", {
+    method: "POST",
+    headers: { "Authorization": "Bearer " + apiKey, "Content-Type": "application/json" },
+    signal: AbortSignal.timeout(45000),
+    body: JSON.stringify({
+      model,
+      tools: [tool],
+      tool_choice: "required",
+      max_tool_calls: 4,
+      include: ["web_search_call.action.sources"],
+      input: prompt
+    })
+  });
+  if (!response.ok) await readProviderError(response, "OpenAI");
+  const result = await response.json();
+  const output = Array.isArray(result.output) ? result.output : [];
+  const text = output.flatMap((item: any) => item.type === "message" ? (item.content || []).filter((c: any) => c.type === "output_text").map((c: any) => c.text || "") : []).join("\n").trim();
+  if (!text) throw new Error("OpenAI returned no completed research text.");
+  const citations = output.flatMap((item: any) => item.type === "message" ? (item.content || []).flatMap((c: any) => c.annotations || []).filter((a: any) => a.type === "url_citation").map((a: any) => ({ url: a.url, title: a.title })) : []);
+  return { text, citations, model: String(result.model || model) };
+}
+
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get("origin");
   if (origin && origin !== "https://vjct.co.uk" && origin !== "https://www.vjct.co.uk") return json({ error: "Origin not allowed" }, 403);
@@ -54,23 +178,26 @@ Deno.serve(async (req: Request) => {
   const schedulerSecret = req.headers.get("x-vjct-cron-secret");
 
   if (schedulerSecret) {
-    const anonKey = Deno.env.get("SUPABASE_ANON_KEY") || "";
-    if (!anonKey) return json({ error: "Scheduler validation is not configured: SUPABASE_ANON_KEY is missing." }, 503);
+    let serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+    if (!serviceRoleKey) {
+      try { serviceRoleKey = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}").default || ""; } catch { /* No new secret key configured. */ }
+    }
+    if (!serviceRoleKey) return json({ error: "Scheduled agent execution is not configured: Supabase server secret key is missing." }, 503);
     try {
+      const validationHeaders: Record<string, string> = {
+        apikey: serviceRoleKey,
+        "Content-Type": "application/json",
+      };
+      if (!serviceRoleKey.startsWith("sb_secret_")) validationHeaders.Authorization = "Bearer " + serviceRoleKey;
       const validation = await fetch(url + "/rest/v1/rpc/validate_vjct_scheduler_secret", {
         method: "POST",
-        headers: { apikey: anonKey, Authorization: "Bearer " + anonKey, "Content-Type": "application/json" },
+        headers: validationHeaders,
         body: JSON.stringify({ p_candidate: schedulerSecret }),
       });
       if (!validation.ok || await validation.json() !== true) return json({ error: "Invalid scheduler authorisation" }, 401);
     } catch {
       return json({ error: "Scheduler authorisation could not be verified" }, 401);
     }
-    let serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
-    if (!serviceRoleKey) {
-      try { serviceRoleKey = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}").default || ""; } catch { /* No new secret key configured. */ }
-    }
-    if (!serviceRoleKey) return json({ error: "Scheduled agent execution is not configured: Supabase server secret key is missing." }, 503);
     scheduled = true;
     restKey = serviceRoleKey;
     restToken = serviceRoleKey.startsWith("sb_secret_") ? "" : serviceRoleKey;
@@ -98,15 +225,13 @@ Deno.serve(async (req: Request) => {
       return json({ ok: true, skipped: true, reason: "This agent schedule is paused." }, 200);
     }
   }
-  const openaiKey = Deno.env.get("OPENAI_API_KEY");
-  if (!openaiKey) return json({ error: "AI research is not configured: OPENAI_API_KEY is missing from Edge Function secrets." }, 503);
   let executionId: string | null = null;
   try {
     const created = await rest(url, restKey, restToken, "agent_executions", "POST", [{
       agent_id: agentId, status: "running", trigger_type: scheduled ? "scheduled" : "manual", started_at: new Date().toISOString(), ...(user?.id ? { requested_by: user.id } : {}),
     }]);
     executionId = created?.[0]?.id || null;
-    const prompt = [
+  const prompt = [
       "You are " + agent.name + " for VJ Cloud Tech Ltd (VJCT), a UK-based small technology consultancy.",
       "Company service areas to investigate: SAP cloud/SuccessFactors/payroll/integration; Microsoft cloud and business productivity; AI-enabled solutions; cloud infrastructure, security and software development.",
       "Do not claim a capability, certification, customer, partner authorisation, turnover, insurance cover, staffing level or delivery track record unless verified in evidence supplied here. Treat company marketing claims as unverified until evidenced.",
@@ -114,53 +239,39 @@ Deno.serve(async (req: Request) => {
       "Separate VERIFIED FACTS, ANALYST ASSESSMENT and UNVERIFIED / NEEDS CHECKING. Never invent deadlines, values, source references or eligibility. Say explicitly when you find no suitable current opportunities.",
       "For procurement, do not give a definitive BID recommendation without tender documents and evidence of VJCT eligibility; use NEEDS REVIEW when evidence is incomplete.",
       "Output a concise management report with sections: Executive summary; Top findings (maximum 8); Risks and missing evidence; Recommended internal follow-ups; Sources. This is research only: do not contact organisations, send messages, submit bids, publish content or make commitments.",
+      agent.domains?.length ? "Prefer authoritative evidence from these domains where relevant: " + agent.domains.join(", ") : "",
       "Agent brief: " + agent.brief,
       "Research date: " + new Date().toISOString(),
-    ].join("\n\n");
-    const tool: Record<string, unknown> = { type: "web_search", search_context_size: "medium" };
-    if (agent.domains?.length) tool.filters = { allowed_domains: agent.domains };
-    const upstream = await fetch("https://api.openai.com/v1/responses", {
-      method: "POST",
-      headers: { Authorization: "Bearer " + openaiKey, "Content-Type": "application/json" },
-      signal: AbortSignal.timeout(110000),
-      body: JSON.stringify({
-        model: Deno.env.get("VJCT_AGENT_MODEL") || "gpt-4.1",
-        tools: [tool],
-        tool_choice: "required",
-        max_tool_calls: 4,
-        include: ["web_search_call.action.sources"],
-        input: prompt,
-      }),
-    });
-    if (!upstream.ok) {
-      const providerBody = await upstream.text();
-      let providerMessage = "";
-      let providerCode = "";
+    ].filter(Boolean).join("\n\n");
+    const providerErrors: string[] = [];
+    let research: {text:string;citations:Array<{url:string;title:string}>;model:string} | null = null;
+    let selectedProvider = "";
+    const providers: Array<{name:string;run:()=>Promise<{text:string;citations:Array<{url:string;title:string}>;model:string}>}> = [];
+    if (Deno.env.get("GEMINI_API_KEY")) providers.push({ name: "Gemini", run: () => runGeminiResearch(prompt) });
+    if (Deno.env.get("GROQ_API_KEY")) providers.push({ name: "Groq", run: () => runGroqResearch(prompt) });
+    if (Deno.env.get("OPENAI_API_KEY")) providers.push({ name: "OpenAI", run: () => runOpenAIResearch(prompt, agent.domains) });
+    if (!providers.length) throw new Error("No AI provider keys are configured. Add GEMINI_API_KEY and/or GROQ_API_KEY.");
+    for (const provider of providers) {
       try {
-        const parsed = JSON.parse(providerBody);
-        providerMessage = String(parsed?.error?.message || parsed?.message || "");
-        providerCode = String(parsed?.error?.code || parsed?.error?.type || "");
-      } catch { providerMessage = providerBody.slice(0, 500); }
-      if (upstream.status === 429) {
-        const detail = (providerMessage + " " + providerCode).toLowerCase();
-        if (detail.includes("insufficient_quota") || detail.includes("billing") || detail.includes("quota")) {
-          throw new Error("OpenAI API quota/billing limit reached (HTTP 429). Add API credits or raise the API usage limit, then retry. " + providerMessage.slice(0, 240));
-        }
-        throw new Error("OpenAI API rate limit reached (HTTP 429). The agent will need to retry after the provider's rate limit resets. " + providerMessage.slice(0, 240));
+        research = await provider.run();
+        selectedProvider = provider.name;
+        break;
+      } catch (providerError) {
+        const reason = providerError instanceof Error ? providerError.message : "Unknown provider error";
+        providerErrors.push(provider.name + ": " + reason.slice(0, 350));
       }
-      throw new Error("AI research provider returned HTTP " + upstream.status + (providerMessage ? ": " + providerMessage.slice(0, 300) : ""));
     }
-    const result = await upstream.json();
-    const output = Array.isArray(result.output) ? result.output : [];
-    const text = output.flatMap((item: any) => item.type === "message" ? (item.content || []).filter((c: any) => c.type === "output_text").map((c: any) => c.text || "") : []).join("\n").trim();
-    if (!text) throw new Error("The research provider returned no report.");
-    const citations = output.flatMap((item: any) => item.type === "message" ? (item.content || []).flatMap((c: any) => c.annotations || []).filter((a: any) => a.type === "url_citation").map((a: any) => ({ url: a.url, title: a.title })) : []);
+    if (!research) throw new Error("All configured AI providers failed. " + providerErrors.join(" | "));
+    const text = research.text;
+    const citations = research.citations;
+    const result = { model: research.model };
+
     const finishedAt = new Date().toISOString();
     await rest(url, restKey, restToken, "reports", "POST", [{
       report_type: agentId === "VJCT-ORCHESTRATOR-001" ? "coordinator_daily" : "agent_research",
       title: agent.name + " — Research Report",
-      content: { markdown: text, citations, model: result.model || "unknown" },
-      verification_notes: ["Web research executed by Responses API web_search.", "All findings require human verification before commercial decisions."],
+      content: { markdown: text, citations, model: result.model || "unknown", provider: selectedProvider },
+      verification_notes: ["Web research executed by " + selectedProvider + " with provider search grounding.", "All findings require human verification before commercial decisions."],
       generated_by_agent: agentId,
       generated_at: finishedAt,
       ...(user?.id ? { created_by: user.id } : {}),
@@ -174,9 +285,9 @@ Deno.serve(async (req: Request) => {
     });
     await rest(url, restKey, restToken, "agent_logs", "POST", [{
       execution_id: executionId, agent_id: agentId, level: "info", event_type: "research_completed",
-      message: "Web research completed. Findings are unverified until reviewed.", metadata: { citation_count: citations.length },
+      message: "Web research completed. Findings are unverified until reviewed.", metadata: { citation_count: citations.length, provider: selectedProvider, model: result.model || "unknown" },
     }]);
-    return json({ ok: true, execution_id: executionId, report: text, citations });
+    return json({ ok: true, execution_id: executionId, report: text, citations, provider: selectedProvider, model: result.model || "unknown" });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Research failed";
     if (executionId) {
