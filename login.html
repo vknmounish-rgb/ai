@@ -29,7 +29,7 @@
 .auth-card button{margin-top:18px}.password-field{display:flex;gap:8px;align-items:stretch}.password-field input{flex:1;min-width:0}.password-field .password-toggle{margin-top:0;padding:0 14px;border:1px solid #c7d8f7;border-radius:9px;background:#f3f7ff;color:#173b72;cursor:pointer}.auth-status{min-height:24px;color:#9b2525;margin-top:14px}
 </style></head><body><div class="auth-shell"><main class="auth-card">
 <a class="auth-brand" href="/"><span class="auth-brand-mark">VJ</span><span>VJ CLOUDTECH</span></a><h1>Welcome back</h1>
-<p class="auth-intro">Sign in securely to continue to your VJ CloudTech account.</p>
+<p class="auth-intro">Sign in securely to continue to your VJ CloudTech account. VJ CloudTech uses Zoho OneAuth for the one-time verification code.</p>
 <form id="loginForm">
 <label for="email">Email</label><input id="email" type="email" autocomplete="username" required>
 <label for="password">Password</label><div class="password-field"><input id="password" type="password" autocomplete="current-password" required><button id="togglePassword" type="button" class="password-toggle" aria-label="Show password" aria-pressed="false">Show</button></div>
@@ -37,13 +37,13 @@
 </form>
 <div class="auth-links"><a href="forgot-password.html">Reset password</a><a href="signup.html">Create an account</a></div>
 <section id="mfaStep" hidden>
-<h2>Two-step verification</h2><p>Open your authenticator app and enter its current code.</p>
+<h2>OneAuth verification</h2><p>Open Zoho OneAuth, find your VJ CloudTech entry in the OTP Authenticator tab, and enter the current code.</p>
 <label for="otp">Authenticator code</label><input id="otp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,8}" maxlength="8" placeholder="6-digit code">
 <button id="verifyButton" class="btn" type="button">Verify and continue</button>
 </section>
 <section id="mfaEnroll" class="auth-panel" hidden>
-<h2>Set up your sign-in authenticator</h2>
-<p>Your previous authenticator setup is unavailable. Scan this new QR code in Microsoft Authenticator, Google Authenticator or another TOTP app, then enter the current six-digit code. This step is required before sign-in can finish.</p>
+<h2>Set up Zoho OneAuth</h2>
+<p>Install <a href="https://www.zoho.com/accounts/oneauth/" target="_blank" rel="noopener noreferrer">Zoho OneAuth</a> first. In OneAuth, open the OTP Authenticator tab and choose Scan any QR. Scan the code below, then enter the current six-digit VJ CloudTech code. Only one authenticator factor is permitted for each account.</p>
 <img id="enrollQr" class="auth-qr" alt="New authenticator setup QR code">
 <p><strong>Manual setup key</strong></p><code id="enrollSecret" class="auth-secret"></code>
 <label for="enrollCode">Authenticator code</label>
@@ -51,7 +51,7 @@
 <button id="confirmMfaButton" class="btn" type="button">Verify authenticator and continue</button>
 </section>
 <p id="status" class="auth-status" role="status" aria-live="polite"></p>
-<p class="auth-intro" style="text-align:center;margin-top:22px;font-size:.9rem">Protected sign-in · <a href="contact.html">Need help?</a></p>
+<p class="auth-intro" style="text-align:center;margin-top:22px;font-size:.9rem">Protected sign-in with OneAuth · <a href="contact.html">Need help?</a></p>
 </main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script>
 <script src="supabase-config.js"></script><script src="supabase-auth.js"></script>
@@ -72,11 +72,11 @@
  form.addEventListener('submit',async event=>{
   event.preventDefault();
   button.disabled=true;
-  status.textContent='Signing in…';
+  status.textContent='Checking your password and OneAuth status…';
   try{
    if(!window.VJSecureAuth) throw new Error(window.vjAuthError||'Secure login is unavailable.');
    await VJSecureAuth.startSignIn(document.getElementById('email').value,password.value);
-   status.textContent='Signed in successfully.';
+   status.textContent='OneAuth verification complete.';
    location.replace('/');
   }catch(error){
    status.textContent=error?.message||String(error);
