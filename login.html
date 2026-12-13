@@ -71,7 +71,7 @@
  const offer=document.getElementById('mfaOffer'),enrollPanel=document.getElementById('mfaEnroll');
  let enrollmentFactorId=null;
  function showPanel(panel){offer.hidden=true;enrollPanel.hidden=true;step.hidden=true;form.hidden=true;panel.hidden=false;}
- async function completeSignIn(user){status.textContent='Signed in successfully.';location.replace((user?.email||'').toLowerCase()===VJSecureAuth.ADMIN_EMAIL?'link-storage.html':'index.html');}
+ async function completeSignIn(user){status.textContent='Signed in successfully.';location.replace('profile.html');}
  document.getElementById('setupMfaButton').addEventListener('click',async()=>{
   const b=document.getElementById('setupMfaButton');b.disabled=true;status.textContent='Preparing secure authenticator setup…';
   try{
@@ -102,8 +102,10 @@
    if(!window.VJSecureAuth)throw new Error(window.vjAuthError||'Secure login is unavailable.');
    pending=await VJSecureAuth.startSignIn(document.getElementById('email').value,document.getElementById('password').value);
    if(pending.mode==='ok'){await completeSignIn(pending.user);return;}
-   if(pending.mode==='offer'){showPanel(offer);status.textContent='';return;}
-   form.hidden=true;step.hidden=false;otp.focus();status.textContent='';
+   if(pending.mode==='ok'){await completeSignIn(pending.user);return;}
+   form.hidden=true;step.hidden=false;
+   const factorLabel=pending.factorName?'Open '+pending.factorName+' and enter its current code.':'Open your authenticator app and enter its current code.';
+   step.querySelector('p').textContent=factorLabel;otp.focus();status.textContent='';
   }catch(error){showError(error);button.disabled=false;}
  });
  document.getElementById('verifyButton').addEventListener('click',async()=>{
