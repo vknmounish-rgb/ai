@@ -8,13 +8,13 @@
 .auth-card{max-width:520px;margin:50px auto;padding:28px;background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow)}
 .auth-card label{display:block;margin:14px 0 6px;font-weight:600}
 .auth-card input{width:100%;padding:12px;border:1px solid #c7d8f7;border-radius:9px;font:inherit}
-.auth-card button{margin-top:18px}.auth-status{min-height:24px;color:#9b2525;margin-top:14px}
+.auth-card button{margin-top:18px}.password-field{display:flex;gap:8px;align-items:stretch}.password-field input{flex:1;min-width:0}.password-field .password-toggle{margin-top:0;padding:0 14px;border:1px solid #c7d8f7;border-radius:9px;background:#f3f7ff;color:#173b72;cursor:pointer}.auth-status{min-height:24px;color:#9b2525;margin-top:14px}
 </style></head><body><main class="auth-card">
 <a href="/">← VJ CloudTech</a><h1>Secure account login</h1>
 <p>Sign in with your email and password. An authenticator code is requested only if you have connected an authenticator to your account.</p>
 <form id="loginForm">
 <label for="email">Email</label><input id="email" type="email" autocomplete="username" required>
-<label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required>
+<label for="password">Password</label><div class="password-field"><input id="password" type="password" autocomplete="current-password" required><button id="togglePassword" type="button" class="password-toggle" aria-label="Show password" aria-pressed="false">Show</button></div>
 <button id="signInButton" class="btn" type="submit">Sign in</button>
 </form>
 <p><a href="forgot-password.html">Forgot password?</a></p>
@@ -34,6 +34,8 @@
  const form=document.getElementById('loginForm'),step=document.getElementById('mfaStep');
  const status=document.getElementById('status'),button=document.getElementById('signInButton');
  const otp=document.getElementById('otp');
+ const password=document.getElementById('password'),togglePassword=document.getElementById('togglePassword');
+ togglePassword.addEventListener('click',()=>{const visible=password.type==='password';password.type=visible?'text':'password';togglePassword.textContent=visible?'Hide':'Show';togglePassword.setAttribute('aria-label',visible?'Hide password':'Show password');togglePassword.setAttribute('aria-pressed',String(visible));});
  function showError(error){status.textContent=error?.message||String(error);}
  function nextPage(user){location.replace((user?.email||'').toLowerCase()===VJSecureAuth.ADMIN_EMAIL?'link-storage.html':'index.html');}
  form.addEventListener('submit',async event=>{
@@ -49,7 +51,7 @@
   const verify=document.getElementById('verifyButton');verify.disabled=true;status.textContent='Verifying code…';
   try{
    if(!pending)throw new Error('Your sign-in step expired. Please sign in again.');
-   await VJSecureAuth.verifyCode(pending.factorId,pending.challengeId,otp.value);
+   await VJSecureAuth.verifyCode(pending.factorId,null,otp.value);
    nextPage(pending.user);
   }catch(error){showError(error);verify.disabled=false;otp.select();}
  });
