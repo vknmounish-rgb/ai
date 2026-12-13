@@ -62,7 +62,7 @@ function localPreviewReply(message) {
 
 function seedWelcome(bodyEl) {
   if (!bodyEl || bodyEl.children.length) return;
-  appendMessage('Hello, I am the VJ CloudTech assistant. How can I help you today?', 'bot', bodyEl);
+  appendMessage('Hello, I am VJCT, the VJ CloudTech assistant. How can I help you today?', 'bot', bodyEl);
 }
 
 async function sendMessage(vjInput, vjBody) {
