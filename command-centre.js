@@ -1,184 +1,178 @@
 (() => {
  const ADMIN_EMAIL='vjcloudtech@vjct.co.uk';
- const gate=document.getElementById('ccGate');
- const gateMessage=document.getElementById('ccGateMessage');
- const loginLink=document.getElementById('ccLoginLink');
- const app=document.getElementById('ccApp');
- const dialog=document.getElementById('ccAgentDialog');
+ const gate=document.getElementById('ccGate'),gateMessage=document.getElementById('ccGateMessage'),loginLink=document.getElementById('ccLoginLink'),app=document.getElementById('ccApp');
+ const client=()=>window.VJSecureAuth?.client;
  const AGENTS=[
-  {id:'uk',code:'UK',name:'UK Government Tender',subtitle:'Government Procurement Intelligence Manager',desc:'Find UK tenders, RFIs, RFPs and DPS opportunities. Monitor Find a Tender and Contracts Finder, extract deadlines and requirements, assess eligibility and prepare BID / NO-BID recommendations.',group:'UK procurement'},
-  {id:'global',code:'GL',name:'Global Business Opportunities',subtitle:'International Market Intelligence Manager',desc:'Research international IT procurement, public sector opportunities, AI projects, software licensing, technology partnerships and subcontracting opportunities.',group:'International research'},
-  {id:'microsoft',code:'MS',name:'Microsoft Solutions',subtitle:'Microsoft Business Development Specialist',desc:'Identify Microsoft 365, Azure, Power BI, Power Platform, SharePoint, software licensing and Microsoft partner opportunities.',group:'Microsoft practice'},
-  {id:'sap',code:'SAP',name:'SAP Enterprise Solutions',subtitle:'SAP Practice & Business Development Manager',desc:'Find SAP SuccessFactors, Employee Central Payroll, SAP BTP, Integration Suite, Security, GRC, BASIS and ABAP projects.',group:'SAP practice'},
-  {id:'ai',code:'AI',name:'Enterprise AI Solutions',subtitle:'Enterprise AI Product & Innovation Manager',desc:'Research AI automation, governance, compliance, AI security, implementation contracts, proof-of-concept projects and product opportunities.',group:'AI innovation'},
-  {id:'sales',code:'SD',name:'Sales Development',subtitle:'B2B Sales & Lead Generation Manager',desc:'Research potential customers, identify decision-makers and business needs, qualify leads, prepare outreach drafts and track follow-up requirements.',group:'Lead generation'},
-  {id:'marketing',code:'MK',name:'Sales & Marketing',subtitle:'Marketing & Brand Development Manager',desc:'Research markets and competitors, create campaign plans and draft LinkedIn, website and case-study content for review.',group:'Brand growth'},
-  {id:'email',code:'EM',name:'Email & Business Communications',subtitle:'Business Communications & Operations Manager',desc:'Connect to authorised Zoho Mail, classify important messages, identify enquiries and tender invitations, summarise conversations and prepare draft replies.',group:'Communications'}
+  {id:'VJCT-AGENT-001',key:'uk',name:'UK Government Tender Intelligence',short:'UK Tenders',desc:'UK public procurement notices, eligibility and BID / NO-BID assessment.'},
+  {id:'VJCT-AGENT-002',key:'global',name:'Global Business Opportunities',short:'Global',desc:'International procurement, partnerships and delivery opportunities.'},
+  {id:'VJCT-AGENT-003',key:'microsoft',name:'Microsoft Solutions',short:'Microsoft',desc:'Azure, Microsoft 365, Power Platform, Power BI and licensing.'},
+  {id:'VJCT-AGENT-004',key:'sap',name:'SAP Enterprise Solutions',short:'SAP',desc:'SuccessFactors, payroll, BTP, integration, security and support.'},
+  {id:'VJCT-AGENT-005',key:'ai',name:'Enterprise AI Solutions',short:'Enterprise AI',desc:'AI automation, governance, compliance, security and pilot projects.'},
+  {id:'VJCT-AGENT-006',key:'sales',name:'Sales Development',short:'Sales',desc:'Research target accounts, qualify leads and prepare outreach drafts.'},
+  {id:'VJCT-AGENT-007',key:'marketing',name:'Sales and Marketing',short:'Marketing',desc:'Market research, competitor analysis and content drafts.'},
+  {id:'VJCT-AGENT-008',key:'email',name:'Email and Business Communications',short:'Email',desc:'Authorised mailbox classification and draft replies; mailbox not connected yet.'}
  ];
- const TOP_VIEWS=['overview','agents','opportunities','tasks','reports'];
- const VIEW_INFO={
-  overview:['Overview','Your business intelligence and operational summary.'],
-  agents:['AI agent management','Eight specialist agents for research, analysis and drafting.'],
-  opportunities:['Business opportunities','Browse opportunity workspaces by service area.'],
-  tasks:['Tasks','Track research tasks, follow-ups and deadlines.'],
-  reports:['Reports','Management and agent reports.'],
-  marketing:['Marketing management','Campaign planning, market research and content drafts.'],
-  email:['Email management','Authorised mailbox summaries and draft responses.'],
-  notifications:['Notifications','Important findings, agent errors and approval alerts.'],
-  settings:['System settings','Provider, research source and schedule configuration.'],
-  permissions:['User & permissions','Administrator access and approval boundaries.']
- };
- const OPPS=[
-  ['uk-tenders','UK Government Tenders','Find a Tender and Contracts Finder are the first planned data sources.'],
-  ['global','Global Opportunities','International public and private sector projects, partnerships and subcontracting.'],
-  ['microsoft','Microsoft Opportunities','Microsoft cloud, productivity, data and licensing projects.'],
-  ['sap','SAP Opportunities','SAP implementation, integration, payroll and support projects.'],
-  ['enterprise-ai','Enterprise AI','AI automation, governance, compliance and implementation opportunities.'],
-  ['sales-pipeline','Sales Pipeline','Qualified customer leads, decision-makers and follow-up status.']
+ const COORD={id:'VJCT-ORCHESTRATOR-001',name:'VJCT AI Coordinator',desc:'Coordinates specialist research and shared business intelligence.'};
+ const VIEWS=[
+  ['overview','Executive Overview'],['agents','All AI Agents'],['uk','UK Government Tenders'],['global','Global Opportunities'],
+  ['microsoft','Microsoft Projects'],['sap','SAP Projects'],['ai','Enterprise AI Projects'],['sales','Sales Pipeline'],
+  ['marketing','Sales and Marketing'],['email','Business Email Intelligence'],['approvals','Approval Centre'],
+  ['reports','Reports and Analytics'],['activity','Agent Activity Logs'],['settings','Settings and Integrations']
  ];
- let activeView='overview',activeOpp='uk-tenders';
-
- function deny(message,showLogin){gateMessage.textContent=message;loginLink.hidden=!showLogin;gate.hidden=false;app.hidden=true;}
- function node(tag,cls,txt){const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n;}
- function navActive(view){document.querySelectorAll('.cc-tab').forEach(b=>b.classList.toggle('active',b.dataset.view===view));}
- function switchView(view){
-  if(!VIEW_INFO[view])return;
-  activeView=view;
-  const content=document.getElementById('ccViews');
-  content.querySelectorAll('.cc-view').forEach(v=>v.hidden=v.dataset.view!==view);
-  navActive(TOP_VIEWS.includes(view)?view:'');
-  document.getElementById('ccMenuPopover').hidden=true;
-  document.getElementById('ccMenuButton').setAttribute('aria-expanded','false');
-  if(view==='opportunities')renderOpportunityContent();
+ const data={agents:[],executions:[],opportunities:[],approvals:[],leads:[],emails:[],reports:[],logs:[],campaigns:[],notifications:[],integrations:[],jobs:[]};
+ let current='overview',busy=false;
+ const $=id=>document.getElementById(id);
+ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const date=v=>v?new Date(v).toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/London'}):'—';
+ const empty=(msg)=>'<div class="cc-empty-state">'+esc(msg)+'</div>';
+ const tag=s=>'<span class="cc-view-tag">'+esc(String(s||'unknown').replaceAll('_',' ').toUpperCase())+'</span>';
+ const button=(label,action,cls='cc-button cc-button-outline')=>'<button type="button" class="'+cls+'" data-action="'+esc(action)+'">'+esc(label)+'</button>';
+ function deny(msg,show){gateMessage.textContent=msg;loginLink.hidden=!show;gate.hidden=false;app.hidden=true;}
+ async function query(table,order='created_at.desc',limit=100){const {data:d,error}=await client().from(table).select('*').order(order.split('.')[0],{ascending:order.endsWith('.asc')}).limit(limit);if(error)throw error;return d||[];}
+ async function refresh(){
+  const tables=['agents','agent_executions','opportunities','approval_requests','sales_leads','email_records','reports','agent_logs','marketing_campaigns','notifications','integrations','scheduled_jobs'];
+  const results=await Promise.all(tables.map(t=>query(t,t==='agents'?'agent_id.asc':t==='opportunities'?'deadline_at.asc':'created_at.desc')));
+  tables.forEach((t,i)=>data[t]=results[i]);
+  render();
+ }
+ function setView(view){
+  if(!VIEWS.some(v=>v[0]===view))return;
+  current=view;
+  document.querySelectorAll('.cc-tab').forEach(b=>b.classList.toggle('active',b.dataset.view===view));
+  $('ccMenuPopover').hidden=true;$('ccMenuButton').setAttribute('aria-expanded','false');
+  render();
   window.scrollTo({top:0,behavior:'smooth'});
  }
- function makeOverview(){
-  const s=node('section','cc-view');s.dataset.view='overview';
-  s.innerHTML='<div class="cc-view-heading"><div><h2>Business at a glance</h2><p>Management indicators will populate when live records are connected.</p></div><span class="cc-view-tag">DATA CONNECTION PENDING</span></div>'+
-  '<div class="cc-kpis">'+[['AI agents','—','Eight roles defined'],['New opportunities','—','No live research yet'],['Qualified leads','—','CRM not connected'],['Pending approvals','—','Approval queue not connected']].map(a=>'<article class="cc-kpi"><span>'+a[0]+'</span><strong>'+a[1]+'</strong><small>'+a[2]+'</small></article>').join('')+'</div>'+
-  '<article class="cc-panel"><div class="cc-panel-heading"><div><h3>Your eight AI agents</h3><p>Specialist roles included in the VJCT plan.</p></div><span class="cc-view-tag">NOT DEPLOYED</span></div><div class="cc-agent-mini-grid">'+AGENTS.map(a=>'<div class="cc-agent-mini"><span class="cc-agent-icon">'+a.code+'</span><div><strong>'+a.name+'</strong><small>Role defined · Not deployed</small></div></div>').join('')+'</div></article>'+
-  '<div class="cc-grid-two" style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:13px"><article class="cc-panel"><div class="cc-panel-heading"><div><h3>Director approvals</h3><p>External business actions remain under director control.</p></div></div><div class="cc-empty-state">No approval records yet. Agents will prepare drafts only until an authorised director approves an action.</div></article><article class="cc-panel"><div class="cc-panel-heading"><div><h3>Upcoming deadlines</h3><p>Procurement and follow-up dates.</p></div></div><div class="cc-empty-state">No deadlines recorded. Opportunities and tasks are not connected yet.</div></article></div>';
-  return s;
+ function heading(title,sub){return '<div class="cc-view-heading"><div><h2>'+esc(title)+'</h2><p>'+esc(sub)+'</p></div>'+tag('Live database')}</div>';}
+ function kpi(label,value,note){return '<article class="cc-kpi"><span>'+esc(label)+'</span><strong>'+esc(value)+'</strong><small>'+esc(note)+'</small></article>';}
+ function renderOverview(){
+  const configured=data.agents.length, running=data.agents.filter(a=>a.status==='running').length, paused=data.agents.filter(a=>a.status==='paused'||!a.enabled).length, failed=data.agents.filter(a=>a.status==='failed').length;
+  const verified=data.opportunities.filter(o=>o.verification_status==='verified').length, high=data.opportunities.filter(o=>o.verification_status==='verified'&&Number(o.suitability_score)>=75).length;
+  const pending=data.approvals.filter(a=>a.status==='pending').length, upcoming=data.opportunities.filter(o=>o.deadline_at&&new Date(o.deadline_at)>new Date()).sort((a,b)=>new Date(a.deadline_at)-new Date(b.deadline_at)).slice(0,5);
+  const recent=data.executions[0];
+  return heading('Executive Overview','Operational figures from the live VJCT database. No demo activity is included.')+
+   '<div class="cc-kpis">'+kpi('Configured agents',configured,'Coordinator plus specialist agents')+kpi('Running agents',running,'Currently executing')+kpi('Paused / disabled',paused,'Not scheduled to run')+kpi('Failed agents',failed,'Require attention')+
+   kpi('Verified opportunities',verified,'Source-verified records only')+kpi('High-priority opportunities',high,'Verified score ≥ 75')+kpi('Pending approvals',pending,'Director review required')+kpi('Active sales leads',data.leads.filter(x=>!['won','lost','closed'].includes(x.pipeline_stage)).length,'Open pipeline records')+'</div>'+
+   '<div class="cc-grid-two"><article class="cc-panel"><div class="cc-panel-heading"><div><h3>Upcoming deadlines</h3><p>From stored opportunity records</p></div></div>'+(upcoming.length?upcoming.map(o=>'<div class="cc-report"><div><strong>'+esc(o.title)+'</strong><small>'+esc(o.buyer_or_customer||'Buyer not recorded')+'</small></div><em>'+date(o.deadline_at)+'</em></div>').join(''):empty('No opportunity deadlines are recorded.'))+'</article>'+
+   '<article class="cc-panel"><div class="cc-panel-heading"><div><h3>Latest execution</h3><p>Actual agent execution history</p></div></div>'+(recent?'<strong>'+esc(recent.agent_id)+'</strong><p>'+esc(recent.status)+' · '+date(recent.created_at)+'</p><p>'+esc(recent.summary||'No execution summary yet.')+'</p>':empty('No agent executions have been recorded.'))+'</article></div>'+
+   '<article class="cc-panel" style="margin-top:13px"><div class="cc-panel-heading"><div><h3>Specialist agents</h3><p>Current backend configuration</p></div>'+button('Manage agents','nav:agents')+'</div><div class="cc-agent-mini-grid">'+data.agents.map(a=>'<div class="cc-agent-mini"><span class="cc-agent-icon">'+esc(a.agent_id.split('-').at(-1))+'</span><div><strong>'+esc(a.name)+'</strong><small>'+esc(a.status)+' · '+(a.enabled?'Enabled':'Disabled')+'</small></div></div>').join('')+'</div></article>';
  }
- function makeAgentView(){
-  const s=node('section','cc-view');s.dataset.view='agents';
-  s.innerHTML='<div class="cc-view-heading"><div><h2>AI agent management</h2><p>Search your eight specialist agents and inspect their responsibilities.</p></div><span class="cc-view-tag">8 ROLES DEFINED</span></div><div class="cc-agent-toolbar"><input id="ccAgentSearch" class="cc-search" type="search" placeholder="Search agents..." aria-label="Search agents"></div><div id="ccAgentList" class="cc-agent-list"></div>';
-  s.querySelector('#ccAgentSearch').addEventListener('input',e=>renderAgentCards(e.target.value));
-  renderAgentCardsInto(s.querySelector('#ccAgentList'),'');
-  return s;
+ function renderAgents(){
+  const list=[...data.agents].sort((a,b)=>a.agent_id.localeCompare(b.agent_id));
+  return heading('All AI Agents','Run a specialist manually, pause its schedule or inspect its real execution history.')+
+   '<article class="cc-panel" style="margin-bottom:13px"><div class="cc-panel-heading"><div><h3>'+COORD.name+'</h3><p>'+COORD.desc+'</p></div>'+tag(data.agents.some(a=>a.agent_id===COORD.id)?'Configured':'Missing')+'</div>'+button('Run Coordinator','run:'+COORD.id)+'</article>'+
+   '<div class="cc-agent-list">'+list.map(a=>{
+    const last=data.executions.find(e=>e.agent_id===a.agent_id);
+    return '<article class="cc-agent-card"><div class="cc-agent-card-top"><span class="cc-agent-icon">'+esc(a.agent_id.split('-').at(-1))+'</span><div class="cc-agent-title"><h3>'+esc(a.name)+'</h3><small>'+esc(a.agent_id)+'</small></div>'+tag(a.status)+'</div><p>'+esc(a.description)+'</p><div class="cc-agent-meta"><span>Last run: '+date(a.last_execution_at)+'</span><span>Schedule: '+(a.enabled?esc(a.schedule_cron||'Not set'):'Disabled')+'</span><span>Latest: '+esc(last?.status||'No runs')+'</span></div><div class="cc-agent-actions">'+button('Run now','run:'+a.agent_id)+button(a.enabled?'Pause':'Enable',a.enabled?'pause:'+a.agent_id:'resume:'+a.agent_id)+'</div></article>';
+   }).join('')+'</div>';
  }
- function renderAgentCardsInto(list,query){
-  const q=String(query||'').trim().toLowerCase();
-  const filtered=AGENTS.filter(a=>(a.name+' '+a.subtitle+' '+a.desc+' '+a.group).toLowerCase().includes(q));
-  list.replaceChildren();
-  if(!filtered.length){list.appendChild(node('div','cc-agent-empty','No agents match your search.'));return;}
-  filtered.forEach(a=>{
-   const card=node('article','cc-agent-card');
-   const top=node('div','cc-agent-card-top');
-   top.append(node('div','cc-agent-icon',a.code));
-   const title=node('div','cc-agent-title');
-   title.append(node('h3','',a.name),node('small','',a.subtitle));
-   top.appendChild(title);top.append(node('span','cc-agent-state','Not deployed'));
-   card.appendChild(top);card.append(node('p','',a.desc));
-   const actions=node('div','cc-agent-actions');
-   const button=node('button','cc-button cc-button-outline','Configure agent');
-   button.type='button';button.addEventListener('click',()=>showAgentDialog(a));
-   actions.appendChild(button);card.appendChild(actions);list.appendChild(card);
-  });
+ function renderOpportunities(key){
+  const idMap={uk:'VJCT-AGENT-001',global:'VJCT-AGENT-002',microsoft:'VJCT-AGENT-003',sap:'VJCT-AGENT-004',ai:'VJCT-AGENT-005'};
+  const rows=data.opportunities.filter(o=>key==='ai'?o.agent_id===idMap[key]||o.category==='ai':o.agent_id===idMap[key]);
+  return heading(VIEWS.find(v=>v[0]===key)[1],'Verified source-backed opportunities and their review status.')+
+   (rows.length?'<div class="cc-report-list">'+rows.map(o=>'<article class="cc-report"><div><strong>'+esc(o.title)+'</strong><small>'+esc(o.buyer_or_customer||'Buyer not recorded')+' · '+esc(o.country||'Country unknown')+' · '+tag(o.verification_status)+'</small><small>Deadline: '+date(o.deadline_at)+' · Score: '+esc(o.suitability_score??'Not assessed')+'</small>'+(o.source_url?'<a href="'+esc(o.source_url)+'" target="_blank" rel="noopener noreferrer">Open source notice</a>':'')+'<p>'+esc(o.description||'No description recorded.')+'</p></div></article>').join('')+'</div>':empty('No records for this specialist yet. Run the agent to research current sources; new findings remain unverified until reviewed.'))+
+   '<div class="cc-agent-actions">'+button('Run this agent','run:'+idMap[key])+'</div>';
  }
- function renderAgentCards(query){renderAgentCardsInto(document.getElementById('ccAgentList'),query);}
- function showAgentDialog(a){
-  document.getElementById('ccDialogTitle').textContent=a.name;
-  document.getElementById('ccDialogText').textContent=a.desc;
-  dialog.showModal();
+ function renderSales(){
+  return heading('Sales Pipeline','Customer accounts and qualified leads recorded in the database.')+(data.leads.length?'<div class="cc-report-list">'+data.leads.map(l=>'<article class="cc-report"><div><strong>'+esc(l.organisation_name)+'</strong><small>'+esc(l.service_interest||'Service interest not set')+' · '+esc(l.pipeline_stage)+'</small><small>Qualification: '+esc(l.qualification_score??'Not scored')+' · Follow-up: '+date(l.next_follow_up_at)+'</small></div></article>').join('')+'</div>':empty('No sales leads have been recorded yet. Run Sales Development to research potential accounts.'));
  }
- function makeOpportunityView(){
-  const s=node('section','cc-view');s.dataset.view='opportunities';
-  s.innerHTML='<div class="cc-view-heading"><div><h2>Business opportunities</h2><p>Choose a specialist pipeline to view its current connection status.</p></div><span class="cc-view-tag">NO LIVE RECORDS</span></div><div id="ccOpportunityTabs" class="cc-opportunity-tabs"></div><div id="ccOpportunityContent"></div>';
-  const tabs=s.querySelector('#ccOpportunityTabs');
-  OPPS.forEach((o,i)=>{
-   const b=node('button','cc-subtab'+(i===0?' active':''),o[1]);b.type='button';
-   b.addEventListener('click',()=>{activeOpp=o[0];tabs.querySelectorAll('button').forEach(x=>x.classList.toggle('active',x===b));renderOpportunityContent();});
-   tabs.appendChild(b);
-  });
-  renderOpportunityContent(s);
-  return s;
+ function renderMarketing(){
+  return heading('Sales and Marketing','Campaign plans and content drafts. Publishing is not automated.')+(data.campaigns.length?'<div class="cc-report-list">'+data.campaigns.map(c=>'<article class="cc-report"><div><strong>'+esc(c.name)+'</strong><small>'+esc(c.channel)+' · '+esc(c.status)+'</small><p>'+esc(c.content_draft||c.objective||'No draft content.')+'</p></div></article>').join('')+'</div>':empty('No marketing campaigns are recorded. Run Sales and Marketing to create a research report; drafts require Director approval.'));
  }
- function renderOpportunityContent(root){
-  const holder=(root||document).querySelector('#ccOpportunityContent');if(!holder)return;
-  const item=OPPS.find(o=>o[0]===activeOpp)||OPPS[0];
-  holder.innerHTML='<article class="cc-opportunity-content"><span class="cc-view-tag">SOURCE CONNECTION PENDING</span><h3 style="margin-top:10px">'+item[1]+'</h3><p>'+item[2]+'</p><div class="cc-empty-state">No live opportunity records are connected yet. This section will display verified opportunities with source links, publication dates, values, deadlines and VJCT suitability assessments.</div></article>';
+ function renderEmail(){
+  return heading('Business Email Intelligence','Mailbox records and prepared actions. No mailbox content is fabricated.')+(data.emails.length?'<div class="cc-report-list">'+data.emails.map(e=>'<article class="cc-report"><div><strong>'+esc(e.subject||'(No subject)')+'</strong><small>'+esc(e.sender||'Unknown sender')+' · '+date(e.received_at)+'</small><small>'+esc(e.category||'Uncategorised')+' · '+esc(e.priority)+'</small><p>'+esc(e.summary||'No summary available.')+'</p></div></article>').join('')+'</div>':empty('No mailbox is connected and no email records exist. Connect an authorised mailbox integration before enabling inbox monitoring.'))+
+  '<p class="cc-dialog-foot">Email agent research does not read a mailbox. Incoming email access and outgoing send permissions are not enabled.</p>';
  }
- function makeTasksView(){
-  const s=node('section','cc-view');s.dataset.view='tasks';
-  s.innerHTML='<div class="cc-view-heading"><div><h2>Tasks and deadlines</h2><p>Agent research tasks, follow-ups and actions for management.</p></div><span class="cc-view-tag">TASK SERVICE PENDING</span></div><div class="cc-empty-state">No tasks have been recorded. Task creation and scheduling will be enabled after the database and secure job service are connected.</div>';
-  return s;
+ function renderApprovals(){
+  return heading('Approval Centre','Director-only review queue. Approval does not itself send or publish anything.')+(data.approvals.length?'<div class="cc-report-list">'+data.approvals.map(a=>'<article class="cc-report"><div><strong>'+esc(a.title)+'</strong><small>'+esc(a.action_type)+' · '+esc(a.status)+' · '+date(a.created_at)+'</small><p>'+esc(a.description||'No description provided.')+'</p><pre>'+esc(JSON.stringify(a.payload||{},null,2))+'</pre></div>'+(a.status==='pending'?'<div class="cc-agent-actions">'+button('Approve draft','approve:'+a.id)+button('Reject','reject:'+a.id)+'</div>':'')+'</article>').join('')+'</div>':empty('There are no approval requests. Agents cannot execute external actions directly.'));
  }
- function makeReportsView(){
-  const s=node('section','cc-view');s.dataset.view='reports';
-  const reports=['Daily Management Report','Weekly Business Development Report','UK Tender Intelligence Report','Global Opportunities Report','Microsoft Pipeline Report','SAP Pipeline Report','Enterprise AI Market Report','Sales Performance Report','Marketing Performance Report','Email Activity Report'];
-  s.innerHTML='<div class="cc-view-heading"><div><h2>Reports and analytics</h2><p>Management reporting from verified source and activity records.</p></div><span class="cc-view-tag">NO REPORTS GENERATED</span></div><div class="cc-report-list">'+reports.map((x,i)=>'<div class="cc-report"><span class="cc-report-mark">'+String(i+1).padStart(2,'0')+'</span><div><strong>'+x+'</strong><small>Available when the relevant data source is connected</small></div><em>Not generated</em></div>').join('')+'</div>';
-  return s;
+ function renderReports(){
+  return heading('Reports and Analytics','Reports generated from agent executions and stored business records.')+(data.reports.length?'<div class="cc-report-list">'+data.reports.map(r=>'<article class="cc-report"><div><strong>'+esc(r.title)+'</strong><small>'+esc(r.report_type)+' · '+date(r.generated_at)+'</small><p>'+esc((r.content?.markdown||JSON.stringify(r.content||{})).slice(0,900))+'</p></div></article>').join('')+'</div>':empty('No reports have been generated yet.'));
  }
- function makeMoreView(id){
-  const s=node('section','cc-view');s.dataset.view=id;
-  const configs={
-   email:['Email management','ZOHO MAIL NOT CONNECTED','The email agent will classify authorised incoming mail, flag urgent messages, summarise conversations and prepare draft replies. No mailbox is currently connected.'],
-   marketing:['Marketing management','ANALYTICS NOT CONNECTED','Plan campaigns, monitor competitors and prepare LinkedIn and website content drafts. Publishing remains blocked until the director approves content.'],
-   notifications:['Notifications','NOTIFICATIONS NOT CONFIGURED','Tender alerts, agent errors, approval requests and important email flags will appear here once live services are connected.'],
-   settings:['System settings','INTEGRATIONS PENDING','OpenAI is the planned primary AI provider. Find a Tender and Contracts Finder are the first research sources. The default research schedule is 03:00 Europe/London. No integrations or schedules are active yet.'],
-   permissions:['User & permissions','ADMIN ACCESS ONLY','This page requires the exact administrator account and completed OneAuth verification. All external business actions require explicit director approval.']
-  };
-  const c=configs[id];
-  s.innerHTML='<div class="cc-view-heading"><div><h2>'+c[0]+'</h2><p>Command Centre administration workspace.</p></div><span class="cc-view-tag">'+c[1]+'</span></div><div class="cc-empty-state">'+c[2]+'</div>';
-  if(id==='permissions'){
-   const p=node('div','cc-permissions');
-   [['Authorised account',ADMIN_EMAIL],['Authenticator','Verified TOTP · AAL2'],['External actions','Director approval required'],['Automatic tender submissions','Disabled']].forEach(x=>{const row=node('div','cc-permission-row');row.append(node('span','',x[0]),node('strong','',x[1]));p.appendChild(row);});
-   s.appendChild(p);
-  }
-  if(id==='settings'){
-   const box=node('div','cc-settings-grid');
-   [['AI provider','OpenAI · planned primary provider','Not connected'],['Research schedule','03:00 Europe/London','Not scheduled'],['Procurement','Find a Tender · Contracts Finder','Not connected'],['Email','Zoho Mail','Not connected']].forEach(x=>{const card=node('article','cc-setting');card.append(node('span','',x[0]),node('strong','',x[1]),node('small','',x[2]));box.appendChild(card);});
-   s.appendChild(box);
-  }
-  return s;
+ function renderActivity(){
+  return heading('Agent Activity Logs','Execution history and system events from the backend.')+(data.executions.length?'<div class="cc-report-list">'+data.executions.map(e=>'<article class="cc-report"><div><strong>'+esc(e.agent_id)+' · '+esc(e.status)+'</strong><small>'+esc(e.trigger_type)+' · '+date(e.created_at)+'</small><p>'+esc(e.summary||'No summary')+'</p></div></article>').join('')+'</div>':empty('No execution history is available.'));
  }
- function buildViews(){
-  const holder=document.getElementById('ccViews');
-  [makeOverview(),makeAgentView(),makeOpportunityView(),makeTasksView(),makeReportsView(),makeMoreView('email'),makeMoreView('marketing'),makeMoreView('notifications'),makeMoreView('settings'),makeMoreView('permissions')].forEach(v=>{v.hidden=v.dataset.view!=='overview';holder.appendChild(v);});
+ function renderSettings(){
+  return heading('Settings and Integrations','Connection state is based on integration records. Secrets are never displayed here.')+
+  '<div class="cc-settings-grid">'+[['OpenAI web research','Responses API · web_search', 'Requires OPENAI_API_KEY in Edge Function secrets'],['Procurement portals','Find a Tender, Contracts Finder and official portals','Web research runs are on-demand until scheduler is enabled'],['Business email','Zoho Mail or another authorised provider','Not connected · no mailbox permissions granted'],['Private documents','Supabase private storage bucket','Director-only bucket created'],['Daily schedule','Europe/London','Cron extensions and Vault credentials not configured']].map(x=>'<article class="cc-setting"><span>'+esc(x[0])+'</span><strong>'+esc(x[1])+'</strong><small>'+esc(x[2])+'</small></article>').join('')+'</div>'+
+  '<article class="cc-panel" style="margin-top:13px"><h3>Agent schedule records</h3>'+ (data.jobs.length?data.jobs.map(j=>'<p>'+esc(j.job_name)+' · '+esc(j.cron_expression)+' · '+(j.enabled?'Enabled':'Disabled')+'</p>').join(''):empty('No active scheduled jobs. Daily automation is not yet enabled.'))+'</article>'+
+  '<article class="cc-panel" style="margin-top:13px"><h3>Company capability evidence</h3>'+empty('No verified company capability evidence has been entered. Agents must not claim certifications, partner rights, insurance or delivery history without evidence.')+'</article>';
  }
- function setHeaderDate(){
-  const formatter=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'long',year:'numeric',timeZone:'Europe/London'});
-  document.getElementById('ccCurrentDate').textContent=formatter.format(new Date())+' · Management workspace';
+ function render(){
+  const view=VIEWS.find(v=>v[0]===current);let html='';
+  if(current==='overview')html=renderOverview();
+  else if(current==='agents')html=renderAgents();
+  else if(['uk','global','microsoft','sap','ai'].includes(current))html=renderOpportunities(current);
+  else if(current==='sales')html=renderSales();
+  else if(current==='marketing')html=renderMarketing();
+  else if(current==='email')html=renderEmail();
+  else if(current==='approvals')html=renderApprovals();
+  else if(current==='reports')html=renderReports();
+  else if(current==='activity')html=renderActivity();
+  else if(current==='settings')html=renderSettings();
+  $('ccViews').replaceChildren();
+  const section=document.createElement('section');section.className='cc-view';section.dataset.view=current;section.innerHTML=html;$('ccViews').appendChild(section);
+  document.querySelectorAll('.cc-menu-popover [data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===current));
  }
- document.querySelectorAll('.cc-tab').forEach(b=>b.addEventListener('click',()=>switchView(b.dataset.view)));
- document.getElementById('ccMenuButton').addEventListener('click',()=>{
-  const pop=document.getElementById('ccMenuPopover');const open=pop.hidden;pop.hidden=!open;document.getElementById('ccMenuButton').setAttribute('aria-expanded',String(open));
- });
- document.getElementById('ccMenuPopover').querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>switchView(b.dataset.view)));
- document.getElementById('ccSignOut').addEventListener('click',async()=>{
-  try{await window.VJSecureAuth.signOut();window.location.replace('login.html');}
-  catch(_){deny('Could not sign out cleanly. Please close this tab and try again.',false);}
- });
- document.getElementById('ccDialogDone').addEventListener('click',()=>dialog.close());
- dialog.querySelector('.cc-dialog-close').addEventListener('click',()=>dialog.close());
-
- async function verifyAdmin(){
-  const auth=window.VJSecureAuth;
-  if(!auth||!auth.client){deny('The secure sign-in service is unavailable. Please try again later.',true);return;}
+ async function runAgent(id){
+  if(busy)return;busy=true;
   try{
-   const sessionResult=await auth.client.auth.getSession();
-   if(sessionResult.error||!sessionResult.data.session){deny('Sign in with the authorised administrator account and complete OneAuth verification.',true);return;}
-   const userResult=await auth.client.auth.getUser();const user=userResult.data&&userResult.data.user;
-   if(userResult.error||!user){await auth.client.auth.signOut();deny('Your session could not be verified. Please sign in again.',true);return;}
-   if((user.email||'').toLowerCase()!==ADMIN_EMAIL){deny('Access denied. This workspace is reserved for the authorised VJ CloudTech administrator.',false);return;}
-   const [aal,factor]=await Promise.all([auth.getAal(),auth.getVerifiedTotp()]);
-   if(!aal||aal.currentLevel!=='aal2'||!factor){deny('Complete the OneAuth verification challenge before opening the Command Centre.',true);return;}
-   buildViews();setHeaderDate();gate.hidden=true;app.hidden=false;
-  }catch(_){deny('We could not verify your administrator session. Please sign in again.',true);}
+   const {data:r,error}=await client().functions.invoke('vjct-agent-runner',{body:{action:'run',agent_id:id}});
+   if(error)throw error;if(r?.error)throw new Error(r.error);
+   alert('Research completed and saved as a report. Findings are unverified until Director review.');
+   await refresh();
+   if(current!=='reports')setView('reports');
+  }catch(e){alert('Agent run failed: '+(e.message||String(e)));await refresh().catch(()=>{});}
+  finally{busy=false;}
  }
- if(window.VJSecureAuth&&window.VJSecureAuth.client){
-  window.VJSecureAuth.client.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'||!session)window.location.replace('login.html');});
+ async function agentStatus(id,enabled){
+  const status=enabled?'configured':'paused';
+  const {error}=await client().from('agents').update({enabled,status}).eq('agent_id',id);
+  if(error)throw error;
+  await refresh();
  }
- verifyAdmin();
+ async function approval(id,decision){
+  const {data:{user}}=await client().auth.getUser();
+  const {error}=await client().from('approval_requests').update({status:decision,reviewed_by:user.id,reviewed_at:new Date().toISOString()}).eq('id',id).eq('status','pending');
+  if(error)throw error;
+  await refresh();
+ }
+ document.addEventListener('click',async e=>{
+  const b=e.target.closest('[data-action]');if(!b)return;
+  const action=b.dataset.action;
+  try{
+   if(action.startsWith('nav:'))setView(action.slice(4));
+   else if(action.startsWith('run:'))await runAgent(action.slice(4));
+   else if(action.startsWith('pause:'))await agentStatus(action.slice(6),false);
+   else if(action.startsWith('resume:'))await agentStatus(action.slice(7),true);
+   else if(action.startsWith('approve:')){if(confirm('Approve this draft/action request? This will not send an email or publish content.'))await approval(action.slice(8),'approved');}
+   else if(action.startsWith('reject:'))await approval(action.slice(7),'rejected');
+  }catch(err){alert(err.message||String(err));}
+ });
+ function buildNavigation(){
+  const holder=$('ccMenuPopover');
+  holder.querySelectorAll('[data-view]').forEach(x=>x.remove());
+  const back=holder.querySelector('a');
+  VIEWS.slice(1).forEach(([id,label])=>{const b=document.createElement('button');b.type='button';b.dataset.view=id;b.textContent=label;b.addEventListener('click',()=>setView(id));holder.insertBefore(b,back);});
+  document.querySelectorAll('.cc-tab').forEach(b=>b.addEventListener('click',()=>setView(b.dataset.view)));
+  $('ccMenuButton').addEventListener('click',()=>{const open=holder.hidden;holder.hidden=!open;$('ccMenuButton').setAttribute('aria-expanded',String(open));});
+  $('ccSignOut').addEventListener('click',async()=>{await window.VJSecureAuth.signOut();window.location.replace('login.html');});
+ }
+ async function verify(){
+  if(!client()){deny('Secure sign-in is unavailable. Please try again later.',true);return;}
+  try{
+   const {data:{session}}=await client().auth.getSession();
+   if(!session){deny('Sign in with the authorised Director account and complete OneAuth verification.',true);return;}
+   const {data:{user},error}=await client().auth.getUser();
+   if(error||!user||String(user.email||'').toLowerCase()!==ADMIN_EMAIL){deny('Access denied. This workspace is reserved for '+ADMIN_EMAIL+'.',false);return;}
+   const [aal,factors]=await Promise.all([window.VJSecureAuth.getAal(),window.VJSecureAuth.getVerifiedTotp()]);
+   if(aal.currentLevel!=='aal2'||!factors){deny('Complete OneAuth verification before opening the Command Centre.',true);return;}
+   buildNavigation();
+   $('ccCurrentDate').textContent=new Intl.DateTimeFormat('en-GB',{dateStyle:'full',timeZone:'Europe/London'}).format(new Date())+' · Management workspace';
+   await refresh();
+   gate.hidden=true;app.hidden=false;
+   client().auth.onAuthStateChange((event)=>{if(event==='SIGNED_OUT')window.location.replace('login.html');});
+  }catch(e){deny('We could not load secure Command Centre data: '+(e.message||'Please sign in again.'),true);}
+ }
+ verify();
 })();
