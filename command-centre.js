@@ -20,7 +20,7 @@
   ['reports','Reports and Analytics'],['activity','Agent Activity Logs'],['settings','Settings and Integrations']
  ];
  const data={agents:[],executions:[],opportunities:[],approvals:[],leads:[],emails:[],reports:[],logs:[],campaigns:[],notifications:[],integrations:[],jobs:[]};
- let current='overview',busy=false;
+ let current='overview',busy=false,coordinatorProgress=null;
  const $=id=>document.getElementById(id);
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const date=v=>v?new Date(v).toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/London'}):'—';
@@ -59,10 +59,12 @@
  }
  function renderAgents(){
   const list=[...data.agents].sort((a,b)=>a.agent_id.localeCompare(b.agent_id));
-  return heading('All AI Agents','Run a specialist manually, pause its schedule or inspect its real execution history.')+
-   '<article class="cc-panel" style="margin-bottom:13px"><div class="cc-panel-heading"><div><h3>'+COORD.name+'</h3><p>'+COORD.desc+'</p></div>'+tag(data.agents.some(a=>a.agent_id===COORD.id)?'Configured':'Missing')+'</div>'+button('Run Coordinator','run:'+COORD.id)+'</article>'+
+  const progress=coordinatorProgress;
+  const progressHtml=progress?'<div class="cc-coordinator-progress" aria-live="polite"><p><strong>'+(progress.running?'Coordinator running':'Coordinator finished')+'</strong> · '+progress.completed.length+' completed · '+progress.failed.length+' failed · '+(8-progress.completed.length-progress.failed.length)+' remaining</p><ol>'+AGENTS.map(agent=>{const done=progress.completed.includes(agent.id),failed=progress.failed.find(x=>x.id===agent.id),active=progress.current===agent.id;const state=done?'Completed':failed?'Failed':active?'Running':'Waiting';const detail=failed?' — '+esc(failed.message):'';return '<li><span>'+esc(agent.name)+'</span><strong>'+state+'</strong>'+detail+'</li>';}).join('')+'</ol></div>':'';
+  return heading('All AI Agents','Run one specialist or launch all eight from the VJCT AI Coordinator. Progress and individual results are recorded as each agent finishes.')+
+   '<article class="cc-panel" style="margin-bottom:13px"><div class="cc-panel-heading"><div><h3>'+COORD.name+'</h3><p>'+COORD.desc+'</p></div>'+tag(data.agents.some(a=>a.agent_id===COORD.id)?'Configured':'Missing')+'</div>'+button(progress?.running?'Running all agents…':'Run all 8 agents','run-coordinator')+progressHtml+'</article>'+
    '<div class="cc-agent-list">'+list.map(a=>{
-    const last=data.executions.find(e=>e.agent_id===a.agent_id);
+    const last=data.agent_executions.find(e=>e.agent_id===a.agent_id)||data.executions.find(e=>e.agent_id===a.agent_id);
     return '<article class="cc-agent-card"><div class="cc-agent-card-top"><span class="cc-agent-icon">'+esc(a.agent_id.split('-').at(-1))+'</span><div class="cc-agent-title"><h3>'+esc(a.name)+'</h3><small>'+esc(a.agent_id)+'</small></div>'+tag(a.status)+'</div><p>'+esc(a.description)+'</p><div class="cc-agent-meta"><span>Last run: '+date(a.last_execution_at)+'</span><span>Schedule: '+(a.enabled?esc(a.schedule_cron||'Not set'):'Disabled')+'</span><span>Latest: '+esc(last?.status||'No runs')+'</span></div><div class="cc-agent-actions">'+button('Run now','run:'+a.agent_id)+button(a.enabled?'Pause':'Enable',a.enabled?'pause:'+a.agent_id:'resume:'+a.agent_id)+'</div></article>';
    }).join('')+'</div>';
  }
@@ -125,6 +127,31 @@
   }catch(e){alert('Agent run failed: '+(e.message||String(e)));await refresh().catch(()=>{});}
   finally{busy=false;}
  }
+ async function runCoordinator(){
+  if(busy)return;
+  busy=true;
+  coordinatorProgress={running:true,current:null,completed:[],failed:[]};
+  current='agents';render();
+  for(const agent of AGENTS){
+   coordinatorProgress.current=agent.id;
+   render();
+   try{
+    const {data:r,error}=await client().functions.invoke('vjct-agent-runner',{body:{action:'run',agent_id:agent.id,trigger_type:'coordinator'}});
+    if(error)throw error;
+    if(r?.error)throw new Error(r.error);
+    coordinatorProgress.completed.push(agent.id);
+   }catch(e){
+    coordinatorProgress.failed.push({id:agent.id,message:(e?.message||String(e)).slice(0,220)});
+   }
+   await refresh().catch(()=>{});
+  }
+  coordinatorProgress.current=null;
+  coordinatorProgress.running=false;
+  render();
+  const ok=coordinatorProgress.completed.length,failed=coordinatorProgress.failed.length;
+  busy=false;
+  alert('Coordinator run finished. '+ok+' of 8 agents completed; '+failed+' failed. Open the progress list for each result. Reports and execution history have been refreshed.');
+ }
  async function agentStatus(id,enabled){
   const status=enabled?'configured':'paused';
   const {error}=await client().from('agents').update({enabled,status}).eq('agent_id',id);
@@ -141,7 +168,8 @@
   const b=e.target.closest('[data-action]');if(!b)return;
   const action=b.dataset.action;
   try{
-   if(action.startsWith('nav:'))setView(action.slice(4));
+   if(action==='run-coordinator')await runCoordinator();
+   else if(action.startsWith('nav:'))setView(action.slice(4));
    else if(action.startsWith('run:'))await runAgent(action.slice(4));
    else if(action.startsWith('pause:'))await agentStatus(action.slice(6),false);
    else if(action.startsWith('resume:'))await agentStatus(action.slice(7),true);
