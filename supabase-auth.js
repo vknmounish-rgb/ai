@@ -51,14 +51,24 @@
         await client.auth.signOut();
         throw new Error('Verify your email address before signing in. Check your inbox for the confirmation code.');
       }
-      // A password sign-in must not inherit an earlier AAL2 state as a way
-      // to skip this login's authenticator confirmation.
+      // Use Supabase's assurance-level result as the source of truth for
+      // whether this account has MFA configured. A verified factor must never
+      // silently fall through to a normal sign-in.
+      const aal = await getAal();
       const factor = await getVerifiedTotp();
-      // Accounts without an enrolled authenticator can sign in normally.
-      // MFA setup is managed separately, not offered during the login flow.
-      if (!factor) return { mode: 'ok', user };
+      const mfaRequired = aal.nextLevel === 'aal2' || Boolean(factor);
 
-      // Existing enrolled users must confirm a fresh code from their authenticator.
+      // Accounts without a verified authenticator can sign in normally.
+      // Unverified enrollment attempts are not active MFA factors.
+      if (!mfaRequired) return { mode: 'ok', user };
+
+      // If Supabase says MFA is required but the factor list cannot provide a
+      // verified TOTP factor, fail closed rather than bypassing verification.
+      if (!factor) {
+        await client.auth.signOut();
+        throw new Error('This account requires authenticator verification, but no verified authenticator is available. Please contact support. Do not create a new authenticator yet.');
+      }
+
       return { mode: 'challenge', user, factorId: factor.id, factorName: factor.friendly_name || 'your chosen authenticator' };
     },
     async beginTotpEnrollment() {
