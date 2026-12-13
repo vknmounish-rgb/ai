@@ -57,10 +57,9 @@
       const factor = await getVerifiedTotp();
       if (!factor) return { mode: 'ok', user };
 
-      const { data: challenge, error: challengeError } =
-        await client.auth.mfa.challenge({ factorId: factor.id });
-      if (challengeError) throw challengeError;
-      return { mode: 'challenge', user, factorId: factor.id, challengeId: challenge.id };
+      // Return the verified factor only. Create the challenge when the user
+      // submits the code so it is as fresh as possible.
+      return { mode: 'challenge', user, factorId: factor.id };
     },
     async challengeFactor(factorId) {
       const { data, error } = await client.auth.mfa.challenge({ factorId });
@@ -70,7 +69,16 @@
     async verifyCode(factorId, challengeId, code) {
       const otp = String(code || '').trim();
       if (!/^\d{6,8}$/.test(otp)) throw new Error('Enter the current code from your authenticator app.');
-      const { error } = await client.auth.mfa.verify({ factorId, challengeId, code: otp });
+      // Generate a fresh challenge immediately before verification. This avoids
+      // an old challenge expiring while the user opens Microsoft Authenticator.
+      const { data: challenge, error: challengeError } =
+        await client.auth.mfa.challenge({ factorId });
+      if (challengeError) throw challengeError;
+      const { error } = await client.auth.mfa.verify({
+        factorId,
+        challengeId: challenge.id,
+        code: otp
+      });
       if (error) throw error;
       const aal = await getAal();
       if (aal.currentLevel !== 'aal2') throw new Error('Verification did not establish the required security level. Try again.');
