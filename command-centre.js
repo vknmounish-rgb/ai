@@ -31,7 +31,7 @@
  async function query(table,order='created_at.desc',limit=100){const {data:d,error}=await client().from(table).select('*').order(order.split('.')[0],{ascending:order.endsWith('.asc')}).limit(limit);if(error)throw error;return d||[];}
  async function refresh(){
   const tables=['agents','agent_executions','opportunities','approval_requests','sales_leads','email_records','reports','agent_logs','marketing_campaigns','notifications','integrations','scheduled_jobs'];
-  const results=await Promise.all(tables.map(t=>query(t,t==='agents'?'agent_id.asc':t==='opportunities'?'deadline_at.asc':'created_at.desc')));
+  const results=await Promise.all(tables.map(t=>query(t,t==='agents'?'agent_id.asc':t==='opportunities'?'deadline_at.asc':t==='reports'?'generated_at.desc':'created_at.desc')));
   tables.forEach((t,i)=>data[t]=results[i]);
   render();
  }
@@ -43,7 +43,7 @@
   render();
   window.scrollTo({top:0,behavior:'smooth'});
  }
- function heading(title,sub){return '<div class="cc-view-heading"><div><h2>'+esc(title)+'</h2><p>'+esc(sub)+'</p></div>'+tag('Live database')}</div>';}
+ function heading(title,sub){return '<div class="cc-view-heading"><div><h2>'+esc(title)+'</h2><p>'+esc(sub)+'</p></div>'+tag('Live database')+'</div>';}
  function kpi(label,value,note){return '<article class="cc-kpi"><span>'+esc(label)+'</span><strong>'+esc(value)+'</strong><small>'+esc(note)+'</small></article>';}
  function renderOverview(){
   const configured=data.agents.length, running=data.agents.filter(a=>a.status==='running').length, paused=data.agents.filter(a=>a.status==='paused'||!a.enabled).length, failed=data.agents.filter(a=>a.status==='failed').length;
