@@ -71,7 +71,7 @@
  const offer=document.getElementById('mfaOffer'),enrollPanel=document.getElementById('mfaEnroll');
  let enrollmentFactorId=null;
  function showPanel(panel){offer.hidden=true;enrollPanel.hidden=true;step.hidden=true;form.hidden=true;panel.hidden=false;}
- async function completeSignIn(user){status.textContent='Signed in successfully.';location.replace('profile.html');}
+ async function completeSignIn(user){status.textContent='Signed in successfully.';location.replace('/');}
  document.getElementById('setupMfaButton').addEventListener('click',async()=>{
   const b=document.getElementById('setupMfaButton');b.disabled=true;status.textContent='Preparing secure authenticator setup…';
   try{
