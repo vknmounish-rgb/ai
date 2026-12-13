@@ -1,60 +1,95 @@
 <!doctype html>
-<html lang="en"><head>
+<html lang="en">
+<head>
 <meta name="robots" content="noindex,nofollow">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; frame-src 'none'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: https://images.unsplash.com; connect-src 'self' https://xjgdybwdjpnfqehsrofq.supabase.co wss://xjgdybwdjpnfqehsrofq.supabase.co; form-action 'self' https://formspree.io; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; frame-src 'none'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data:; connect-src 'self' https://xjgdybwdjpnfqehsrofq.supabase.co wss://xjgdybwdjpnfqehsrofq.supabase.co; form-action 'self'; upgrade-insecure-requests">
 <meta name="referrer" content="strict-origin-when-cross-origin"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Secure Login | VJ CloudTech</title><link rel="stylesheet" href="shared.css">
 <style>
-.auth-card{max-width:520px;margin:50px auto;padding:28px;background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow)}
-.auth-card label{display:block;margin:14px 0 6px;font-weight:600}
+.auth-card{width:min(520px,calc(100% - 32px));margin:48px auto;padding:clamp(22px,4vw,32px);background:#fff;border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow)}
+.auth-card label{display:block;margin:14px 0 6px;font-weight:650;color:#294568}
 .auth-card input{width:100%;padding:12px;border:1px solid #c7d8f7;border-radius:9px;font:inherit}
-.password-field{display:flex;align-items:stretch;gap:8px}.password-field input{flex:1;min-width:0}.password-toggle{margin:0!important;padding:0 12px;border:1px solid #c7d8f7;border-radius:9px;background:#f5f8ff;color:#173b72;cursor:pointer}.password-toggle:focus-visible{outline:3px solid #4d90fe;outline-offset:2px}
-.auth-card button{margin-top:18px}.auth-status{min-height:24px;color:#9b2525;margin-top:14px}
-</style></head><body><main class="auth-card">
+.password-field{display:flex;align-items:stretch;gap:8px}.password-field input{flex:1;min-width:0}
+.password-toggle{margin:0!important;padding:0 12px;border:1px solid #c7d8f7;border-radius:9px;background:#f5f8ff;color:#173b72;cursor:pointer}
+.auth-card button{margin-top:18px}.auth-status{min-height:24px;margin-top:14px;color:#8d2e2e;overflow-wrap:anywhere}
+.auth-panel{margin-top:22px;padding:18px;border:1px solid #dce7f4;border-radius:13px;background:#f8fbff}
+.auth-panel[hidden]{display:none}.auth-panel img{display:block;width:min(230px,100%);margin:15px auto;background:#fff}
+.auth-secret{overflow-wrap:anywhere;font-weight:700;color:#183d68}
+.auth-note{font-size:.88rem;line-height:1.6;color:#60758e}
+</style></head>
+<body>
+<main class="auth-card">
 <a href="/">← VJ CloudTech</a><h1>Secure account login</h1>
-<p>Sign in with your email and password. An authenticator code is requested only if you have connected an authenticator to your account.</p>
+<p class="auth-note">Sign in with your email and password. Ordinary accounts can sign in without an authenticator; the authorised administrator must complete OneAuth verification.</p>
 <form id="loginForm">
-<label for="email">Email</label><input id="email" type="email" autocomplete="username" required>
+<label for="email">Email address</label><input id="email" type="email" autocomplete="username" required>
 <label for="password">Password</label><div class="password-field"><input id="password" type="password" autocomplete="current-password" required><button id="togglePassword" type="button" class="password-toggle" aria-label="Show password" aria-pressed="false">Show</button></div>
 <button id="signInButton" class="btn" type="submit">Sign in</button>
 </form>
 <p><a href="forgot-password.html">Forgot password?</a></p>
-<section id="mfaStep" hidden>
-<h2>Two-step verification</h2><p>Open your authenticator app and enter its current code.</p>
+<section id="mfaStep" class="auth-panel" hidden>
+<h2>Two-step verification</h2><p class="auth-note">Open Zoho OneAuth and enter its current code.</p>
 <label for="otp">Authenticator code</label><input id="otp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,8}" maxlength="8" placeholder="6-digit code">
 <button id="verifyButton" class="btn" type="button">Verify and continue</button>
+</section>
+<section id="setupStep" class="auth-panel" hidden>
+<h2>Connect Zoho OneAuth</h2><p class="auth-note">Scan this QR code with Zoho OneAuth, then enter the current code to finish setup.</p>
+<img id="qrImage" alt="Authenticator setup QR code"><p class="auth-note">Manual setup key:</p><p id="secretText" class="auth-secret"></p>
+<label for="setupOtp">Authenticator code</label><input id="setupOtp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,8}" maxlength="8" placeholder="6-digit code">
+<button id="verifySetupButton" class="btn" type="button">Verify and enable</button>
+</section>
+<section id="pendingStep" class="auth-panel" hidden>
+<h2>Finish authenticator setup</h2><p class="auth-note">An unfinished setup already exists. If you scanned its QR code, enter the code below. Otherwise restart setup to generate a new QR code.</p>
+<label for="pendingOtp">Authenticator code</label><input id="pendingOtp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,8}" maxlength="8" placeholder="6-digit code">
+<button id="verifyPendingButton" class="btn" type="button">Verify existing setup</button><button id="restartSetupButton" class="btn-outline" type="button">Generate a new QR code</button>
 </section>
 <p id="status" class="auth-status" role="status" aria-live="polite"></p>
 <p><a href="signup.html">Create an account</a> · <a href="contact.html">Contact VJ CloudTech</a></p>
 </main>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script>
-<script src="supabase-config.js"></script><script src="supabase-auth.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script><script src="supabase-config.js"></script><script src="supabase-auth.js"></script>
 <script>
 (() => {
  let pending=null;
- const form=document.getElementById('loginForm'),step=document.getElementById('mfaStep');
- const status=document.getElementById('status'),button=document.getElementById('signInButton');
- const otp=document.getElementById('otp');
- const password=document.getElementById('password'),togglePassword=document.getElementById('togglePassword');
- togglePassword.addEventListener('click',()=>{const show=password.type==='password';password.type=show?'text':'password';togglePassword.textContent=show?'Hide':'Show';togglePassword.setAttribute('aria-label',show?'Hide password':'Show password');togglePassword.setAttribute('aria-pressed',String(show));});
- function showError(error){status.textContent=error?.message||String(error);}
- function nextPage(user){location.replace((user?.email||'').toLowerCase()===VJSecureAuth.ADMIN_EMAIL?'link-storage.html':'index.html');}
+ const $=id=>document.getElementById(id);
+ const form=$('loginForm'),status=$('status'),signIn=$('signInButton');
+ const mfa=$('mfaStep'),setup=$('setupStep'),unfinished=$('pendingStep');
+ const password=$('password'),toggle=$('togglePassword');
+ function message(text){status.textContent=text;}
+ function show(panel){[mfa,setup,unfinished].forEach(x=>x.hidden=x!==panel);form.hidden=true;}
+ function nextPage(user){location.replace((user?.email||'').toLowerCase()===VJSecureAuth.ADMIN_EMAIL?'command-centre.html':'index.html');}
+ function showSetup(result){pending=result;$('qrImage').src=result.qrCode;$('secretText').textContent=result.secret||'';show(setup);$('setupOtp').focus();}
+ toggle.addEventListener('click',()=>{const visible=password.type==='password';password.type=visible?'text':'password';toggle.textContent=visible?'Hide':'Show';toggle.setAttribute('aria-label',visible?'Hide password':'Show password');toggle.setAttribute('aria-pressed',String(visible));});
  form.addEventListener('submit',async event=>{
-  event.preventDefault();status.textContent='Checking your account…';button.disabled=true;
+  event.preventDefault();signIn.disabled=true;message('Checking your account…');
   try{
    if(!window.VJSecureAuth)throw new Error(window.vjAuthError||'Secure login is unavailable.');
-   pending=await VJSecureAuth.startSignIn(document.getElementById('email').value,document.getElementById('password').value);
+   pending=await VJSecureAuth.startSignIn($('email').value,$('password').value);
    if(pending.mode==='ok'){nextPage(pending.user);return;}
-   form.hidden=true;step.hidden=false;otp.focus();status.textContent='';
-  }catch(error){showError(error);button.disabled=false;}
+   if(pending.mode==='challenge'){show(mfa);$('otp').focus();message('');return;}
+   if(pending.mode==='enroll'){showSetup(pending);message('');return;}
+   if(pending.mode==='pending'){show(unfinished);$('pendingOtp').focus();message('');return;}
+   throw new Error('The sign-in service returned an unsupported verification step.');
+  }catch(error){message(error.message||'Sign-in failed.');signIn.disabled=false;}
  });
- document.getElementById('verifyButton').addEventListener('click',async()=>{
-  const verify=document.getElementById('verifyButton');verify.disabled=true;status.textContent='Verifying code…';
-  try{
-   if(!pending)throw new Error('Your sign-in step expired. Please sign in again.');
-   await VJSecureAuth.verifyCode(pending.factorId,pending.challengeId,otp.value);
-   nextPage(pending.user);
-  }catch(error){showError(error);verify.disabled=false;otp.select();}
+ $('verifyButton').addEventListener('click',async()=>{
+  const b=$('verifyButton');b.disabled=true;message('Verifying code…');
+  try{await VJSecureAuth.verifyCode(pending.factorId,pending.challengeId,$('otp').value);nextPage(pending.user);}
+  catch(error){message(error.message);b.disabled=false;$('otp').select();}
+ });
+ $('verifySetupButton').addEventListener('click',async()=>{
+  const b=$('verifySetupButton');b.disabled=true;message('Verifying authenticator…');
+  try{await VJSecureAuth.verifyTotpEnrollment(pending.factorId,$('setupOtp').value);nextPage(pending.user);}
+  catch(error){message(error.message);b.disabled=false;$('setupOtp').select();}
+ });
+ $('verifyPendingButton').addEventListener('click',async()=>{
+  const b=$('verifyPendingButton');b.disabled=true;message('Verifying existing setup…');
+  try{await VJSecureAuth.verifyTotpEnrollment(pending.factorId,$('pendingOtp').value);nextPage(pending.user);}
+  catch(error){message(error.message);b.disabled=false;$('pendingOtp').select();}
+ });
+ $('restartSetupButton').addEventListener('click',async()=>{
+  const b=$('restartSetupButton');b.disabled=true;message('Preparing a new authenticator QR code…');
+  try{const result=await VJSecureAuth.restartPendingTotpEnrollment(pending.factorId);showSetup({...result,user:pending.user});message('Scan the new QR code, then verify it.');}
+  catch(error){message(error.message);b.disabled=false;}
  });
 })();
 </script></body></html>
