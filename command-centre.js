@@ -17,7 +17,7 @@
   ['overview','Executive Overview'],['agents','All AI Agents'],['uk','UK Government Tenders'],['global','Global Opportunities'],
   ['microsoft','Microsoft Projects'],['sap','SAP Projects'],['ai','Enterprise AI Projects'],['sales','Sales Pipeline'],
   ['marketing','Sales and Marketing'],['email','Business Email Intelligence'],['approvals','Approval Centre'],
-  ['reports','Reports and Analytics'],['activity','Agent Activity Logs'],['settings','Settings and Integrations']
+  ['reports','Reports and Analytics'],['activity','Agent Activity Logs'],['notifications','Notifications'],['settings','Settings and Integrations']
  ];
  const data={agents:[],executions:[],opportunities:[],approvals:[],leads:[],emails:[],reports:[],logs:[],campaigns:[],notifications:[],integrations:[],jobs:[]};
  let current='overview',busy=false;
@@ -84,7 +84,7 @@
    '<article class="cc-panel" style="margin-top:13px"><div class="cc-panel-heading"><div><h3>Specialist agents</h3><p>Current backend configuration</p></div>'+button('Manage agents','nav:agents')+'</div><div class="cc-agent-mini-grid">'+specialists.map(a=>'<div class="cc-agent-mini"><span class="cc-agent-icon">'+esc(a.agent_id.split('-').at(-1))+'</span><div><strong>'+esc(a.name)+'</strong><small>'+esc(lastExecution(a.agent_id)?.status||a.status)+' · '+(a.enabled?'Schedule enabled':'Schedule paused')+'</small></div></div>').join('')+'</div></article>';
  }
  function renderAgents(){
-  const list=[...data.agents].sort((a,b)=>a.agent_id.localeCompare(b.agent_id));
+  const list=data.agents.filter(a=>a.agent_type==='specialist').sort((a,b)=>a.agent_id.localeCompare(b.agent_id));
   return heading('All AI Agents','Run a specialist manually, pause its schedule or inspect its real execution history.')+
    '<article class="cc-panel" style="margin-bottom:13px"><div class="cc-panel-heading"><div><h3>'+COORD.name+'</h3><p>'+COORD.desc+'</p></div>'+tag(data.agents.some(a=>a.agent_id===COORD.id)?'Configured':'Missing')+'</div>'+button('Run Coordinator','run:'+COORD.id)+'</article>'+
    '<div class="cc-agent-list">'+list.map(a=>{
@@ -109,6 +109,12 @@
   return heading('Business Email Intelligence','Mailbox records and prepared actions. No mailbox content is fabricated.')+(data.emails.length?'<div class="cc-report-list">'+data.emails.map(e=>'<article class="cc-report"><div><strong>'+esc(e.subject||'(No subject)')+'</strong><small>'+esc(e.sender||'Unknown sender')+' · '+date(e.received_at)+'</small><small>'+esc(e.category||'Uncategorised')+' · '+esc(e.priority)+'</small><p>'+esc(e.summary||'No summary available.')+'</p></div></article>').join('')+'</div>':empty('No mailbox is connected and no email records exist. Connect an authorised mailbox integration before enabling inbox monitoring.'))+
   '<p class="cc-dialog-foot">Email agent research does not read a mailbox. Incoming email access and outgoing send permissions are not enabled.</p>';
  }
+ function renderNotifications(){
+  const unread=data.notifications.filter(n=>!n.read_at).length;
+  return heading('Notifications','System notices and agent alerts stored in the VJCT database.')+
+   '<article class="cc-panel"><div class="cc-panel-heading"><div><h3>Notification inbox</h3><p>'+unread+' unread notification'+(unread===1?'':'s')+'</p></div></div>'+
+   (data.notifications.length?'<div class="cc-report-list">'+data.notifications.map(n=>'<article class="cc-report"><div><strong>'+esc(n.title)+'</strong><small>'+tag(n.severity)+' · '+esc(n.notification_type)+' · '+date(n.created_at)+'</small><p>'+esc(n.message||'No message detail.')+'</p></div>'+(n.read_at?'<small>Read '+date(n.read_at)+'</small>':button('Mark as read','read:'+n.id))+'</article>').join('')+'</div>':empty('No notifications have been recorded. New alerts will appear here.'))+'</article>';
+ }
  function renderApprovals(){
   return heading('Approval Centre','Director-only review queue. Approval does not itself send or publish anything.')+(data.approvals.length?'<div class="cc-report-list">'+data.approvals.map(a=>'<article class="cc-report"><div><strong>'+esc(a.title)+'</strong><small>'+esc(a.action_type)+' · '+esc(a.status)+' · '+date(a.created_at)+'</small><p>'+esc(a.description||'No description provided.')+'</p><pre>'+esc(JSON.stringify(a.payload||{},null,2))+'</pre></div>'+(a.status==='pending'?'<div class="cc-agent-actions">'+button('Approve draft','approve:'+a.id)+button('Reject','reject:'+a.id)+'</div>':'')+'</article>').join('')+'</div>':empty('There are no approval requests. Agents cannot execute external actions directly.'));
  }
@@ -116,7 +122,11 @@
   return heading('Reports and Analytics','Reports generated from agent executions and stored business records.')+(data.reports.length?'<div class="cc-report-list">'+data.reports.map(r=>'<article class="cc-report"><div><strong>'+esc(r.title)+'</strong><small>'+esc(r.report_type)+' · '+date(r.generated_at)+'</small><p>'+esc((r.content?.markdown||JSON.stringify(r.content||{})).slice(0,900))+'</p></div></article>').join('')+'</div>':empty('No reports have been generated yet.'));
  }
  function renderActivity(){
-  return heading('Agent Activity Logs','Execution history and system events from the backend.')+(data.executions.length?'<div class="cc-report-list">'+data.executions.map(e=>'<article class="cc-report"><div><strong>'+esc(e.agent_id)+' · '+esc(e.status)+'</strong><small>'+esc(e.trigger_type)+' · '+date(e.created_at)+'</small><p>'+esc(e.summary||'No summary')+'</p></div></article>').join('')+'</div>':empty('No execution history is available.'));
+  return heading('Agent Activity Logs','Execution attempts and system events recorded by the backend.')+
+   '<article class="cc-panel"><div class="cc-panel-heading"><div><h3>Agent event log</h3><p>Detailed backend events</p></div></div>'+
+   (data.logs.length?'<div class="cc-report-list">'+data.logs.map(l=>'<article class="cc-report"><div><strong>'+esc(l.agent_id||'System')+' · '+esc(l.event_type)+'</strong><small>'+tag(l.level)+' · '+date(l.created_at)+'</small><p>'+esc(l.message||'No event detail.')+'</p></div></article>').join('')+'</div>':empty('No detailed agent log entries have been recorded.'))+'</article>'+
+   '<article class="cc-panel" style="margin-top:13px"><div class="cc-panel-heading"><div><h3>Execution history</h3><p>Actual manual and scheduled runs</p></div></div>'+
+   (data.executions.length?'<div class="cc-report-list">'+data.executions.map(e=>'<article class="cc-report"><div><strong>'+esc(e.agent_id)+' · '+esc(e.status)+'</strong><small>'+esc(e.trigger_type)+' · '+date(e.created_at)+'</small><p>'+esc(e.summary||'No summary')+'</p></div></article>').join('')+'</div>':empty('No execution history is available.'))+'</article>';
  }
  function renderSettings(){
   const specialists=data.agents.filter(a=>a.agent_type==='specialist').sort((a,b)=>a.agent_id.localeCompare(b.agent_id));
@@ -126,6 +136,7 @@
    '<div class="cc-settings-grid">'+
    [['AI research provider','OpenAI Responses API · web search','Recent attempts have returned HTTP 429. Check API usage, rate limits and billing before retrying.'],['Daily specialist schedule',enabled+' of 8 enabled','The specialist records are configured for 08:00–08:35 Europe/London. The coordinator is scheduled separately.'],['Business email','Not connected','Zoho Mail permissions are not connected. The email agent must not claim to have read or sent email.'],['Procurement research','Official-source web research','Research findings remain unverified until reviewed against the original notice and documents.'],['External actions','Director approval required','Agents prepare research and drafts only. They do not submit bids, publish content or send messages.']].map(x=>'<article class="cc-setting"><span>'+esc(x[0])+'</span><strong>'+esc(x[1])+'</strong><small>'+esc(x[2])+'</small></article>').join('')+'</div>'+
    '<article class="cc-panel" style="margin-top:13px"><h3>Daily schedule by agent</h3><div class="cc-report-list">'+specialists.map(a=>'<article class="cc-report"><div><strong>'+esc(a.name)+'</strong><small>'+esc(scheduleLabel(a))+' · '+(a.enabled?'Enabled':'Paused')+'</small><small>Last recorded run: '+date(lastExecution(a.agent_id)?.created_at||a.last_execution_at)+'</small></div></article>').join('')+(coordinator?'<article class="cc-report"><div><strong>'+esc(coordinator.name)+'</strong><small>'+esc(scheduleLabel(coordinator))+' · '+(coordinator.enabled?'Enabled':'Paused')+'</small></div></article>':'')+'</div><p class="cc-dialog-foot">Schedule settings are read from the agent records. Next-run timestamps are not currently populated in the dashboard database table.</p></article>'+
+   '<article class="cc-panel" style="margin-top:13px"><div class="cc-panel-heading"><div><h3>Connected integrations</h3><p>Only registered integration records are shown. Secrets are never displayed.</p></div></div>'+(data.integrations.length?'<div class="cc-report-list">'+data.integrations.map(i=>'<article class="cc-report"><div><strong>'+esc(i.integration_name||i.provider)+'</strong><small>'+esc(i.provider)+' · '+esc(i.status)+'</small><small>Last checked: '+date(i.last_checked_at)+'</small></div></article>').join('')+'</div>':empty('No external integrations are registered. Zoho mailbox access is not connected.'))+'</article>'+
    '<article class="cc-panel" style="margin-top:13px"><h3>Company capability evidence</h3>'+empty('No verified company capability evidence has been entered. Agents must not claim certifications, partner rights, insurance or delivery history without evidence.')+'</article>';
  }
  function render(){
@@ -139,6 +150,7 @@
   else if(current==='approvals')html=renderApprovals();
   else if(current==='reports')html=renderReports();
   else if(current==='activity')html=renderActivity();
+  else if(current==='notifications')html=renderNotifications();
   else if(current==='settings')html=renderSettings();
   $('ccViews').replaceChildren();
   const section=document.createElement('section');section.className='cc-view';section.dataset.view=current;section.innerHTML=html;$('ccViews').appendChild(section);
@@ -164,6 +176,13 @@
   await refresh();
   notify(enabled?'Agent schedule resumed.':'Agent schedule paused. Manual runs remain available.','success');
  }
+ async function markNotificationRead(id){
+  const {data:updated,error}=await client().from('notifications').update({read_at:new Date().toISOString()}).eq('id',id).is('read_at',null).select('id');
+  if(error)throw error;
+  if(!updated?.length)throw new Error('This notification was already read or could not be updated.');
+  await refresh();
+  notify('Notification marked as read.','success');
+ }
  async function approval(id,decision){
   const {data:{user}}=await client().auth.getUser();
   const {data:updated,error}=await client().from('approval_requests').update({status:decision,reviewed_by:user.id,reviewed_at:new Date().toISOString()}).eq('id',id).eq('status','pending').select('id');
@@ -182,6 +201,7 @@
    else if(action.startsWith('resume:'))await agentStatus(action.slice(7),true);
    else if(action.startsWith('approve:')){if(confirm('Approve this draft/action request? This will not send an email or publish content.'))await approval(action.slice(8),'approved');}
    else if(action.startsWith('reject:'))await approval(action.slice(7),'rejected');
+   else if(action.startsWith('read:'))await markNotificationRead(action.slice(5));
   }catch(err){notify(err.message||String(err),'error');}
  });
  function buildNavigation(){
