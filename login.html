@@ -57,51 +57,31 @@
 <script src="supabase-config.js"></script><script src="supabase-auth.js"></script>
 <script>
 (() => {
- let pending=null;
- const form=document.getElementById('loginForm'),step=document.getElementById('mfaStep');
- const status=document.getElementById('status'),button=document.getElementById('signInButton');
- const otp=document.getElementById('otp'),enrollPanel=document.getElementById('mfaEnroll');
- let enrollmentFactorId=null;
- function showError(error){status.textContent=error?.message||String(error);}
- async function completeSignIn(){status.textContent='Signed in successfully.';location.replace('/');}
- const password=document.getElementById('password'),togglePassword=document.getElementById('togglePassword');
- togglePassword.addEventListener('click',()=>{const visible=password.type==='password';password.type=visible?'text':'password';togglePassword.textContent=visible?'Hide':'Show';togglePassword.setAttribute('aria-label',visible?'Hide password':'Show password');togglePassword.setAttribute('aria-pressed',String(visible));});
+ const form=document.getElementById('loginForm');
+ const status=document.getElementById('status');
+ const button=document.getElementById('signInButton');
+ const password=document.getElementById('password');
+ const togglePassword=document.getElementById('togglePassword');
+ togglePassword.addEventListener('click',()=>{
+  const visible=password.type==='password';
+  password.type=visible?'text':'password';
+  togglePassword.textContent=visible?'Hide':'Show';
+  togglePassword.setAttribute('aria-label',visible?'Hide password':'Show password');
+  togglePassword.setAttribute('aria-pressed',String(visible));
+ });
  form.addEventListener('submit',async event=>{
-  event.preventDefault();status.textContent='Checking your account…';button.disabled=true;
+  event.preventDefault();
+  button.disabled=true;
+  status.textContent='Signing in…';
   try{
-   if(!window.VJSecureAuth)throw new Error(window.vjAuthError||'Secure login is unavailable.');
-   pending=await VJSecureAuth.startSignIn(document.getElementById('email').value,password.value);
-   if(pending.mode==='ok'){await completeSignIn();return;}
-   form.hidden=true;
-   if(pending.mode==='enroll'){
-    enrollmentFactorId=pending.factorId;
-    document.getElementById('enrollQr').src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(pending.qrCode);
-    document.getElementById('enrollSecret').textContent=pending.secret;
-    enrollPanel.hidden=false;
-    document.getElementById('enrollCode').focus();
-    status.textContent='Your old authenticator is unavailable. Connect a new one to continue.';
-   }else{
-    step.hidden=false;
-    step.querySelector('p').textContent=pending.factorName?'Open '+pending.factorName+' and enter its current code.':'Open your authenticator app and enter its current code.';
-    otp.focus();status.textContent='';
-   }
-  }catch(error){showError(error);button.disabled=false;}
- });
- document.getElementById('confirmMfaButton').addEventListener('click',async()=>{
-  const b=document.getElementById('confirmMfaButton');b.disabled=true;status.textContent='Verifying your new authenticator…';
-  try{
-   const result=await VJSecureAuth.verifyTotpEnrollment(enrollmentFactorId,document.getElementById('enrollCode').value);
-   if(!result?.data?.user)throw new Error('Authenticator verified, but the account session could not be confirmed. Please sign in again.');
-   await completeSignIn();
-  }catch(error){showError(error);b.disabled=false;document.getElementById('enrollCode').select();}
- });
- document.getElementById('verifyButton').addEventListener('click',async()=>{
-  const verify=document.getElementById('verifyButton');verify.disabled=true;status.textContent='Verifying code…';
-  try{
-   if(!pending)throw new Error('Your sign-in step expired. Please sign in again.');
-   await VJSecureAuth.verifyCode(pending.factorId,null,otp.value);
-   await completeSignIn();
-  }catch(error){showError(error);verify.disabled=false;otp.select();}
+   if(!window.VJSecureAuth) throw new Error(window.vjAuthError||'Secure login is unavailable.');
+   await VJSecureAuth.startSignIn(document.getElementById('email').value,password.value);
+   status.textContent='Signed in successfully.';
+   location.replace('/');
+  }catch(error){
+   status.textContent=error?.message||String(error);
+   button.disabled=false;
+  }
  });
 })();
 </script></body></html>
