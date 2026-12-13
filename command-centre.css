@@ -78,3 +78,14 @@
 @media(min-width:800px){.cc-agent-list{grid-template-columns:repeat(2,minmax(0,1fr))}.cc-agent-card{min-height:240px}.cc-agent-card .cc-agent-icon{width:58px;height:58px}.cc-hero{min-height:340px}}
 @media(max-width:640px){.cc-shell{padding:18px 15px 20px}.cc-hero{min-height:345px;padding:25px 24px 24px;border-radius:24px}.cc-brand{gap:11px}.cc-brand-icon{width:60px;height:60px}.cc-brand-icon svg{width:37px;height:37px}.cc-brand strong{font-size:1.35rem}.cc-brand small{font-size:.69rem}.cc-menu-button{display:block}.cc-hero-actions{gap:7px}.cc-prototype{padding:7px 10px;font-size:.67rem}.cc-hero-copy{margin-top:34px}.cc-hero-copy h1{font-size:2.35rem}.cc-hero-copy>p{font-size:.93rem}.cc-hero-date{font-size:.76rem}.cc-tabs{gap:7px;padding:17px 0 13px}.cc-tab{min-height:42px;padding:0 16px;font-size:.78rem}.cc-demo-notice{padding:11px 12px}.cc-view-heading{align-items:flex-start;flex-direction:column}.cc-view-heading h2{font-size:1.35rem}.cc-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.cc-kpi{padding:12px}.cc-agent-mini-grid{grid-template-columns:1fr}.cc-agent-card{padding:15px}.cc-agent-card .cc-agent-icon{width:58px;height:58px}.cc-agent-title h3{font-size:.91rem}.cc-agent-state{font-size:.63rem;padding:6px 8px}.cc-agent-card p{font-size:.75rem}.cc-settings-grid{grid-template-columns:1fr}.cc-footer{flex-direction:column}.cc-report em{font-size:.58rem}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+.cc-agent-meta{display:flex;flex-wrap:wrap;gap:7px 14px;margin:0 0 13px;color:#8995a4;font-size:.63rem}
+.cc-agent-meta span{display:inline-block}
+.cc-report{align-items:flex-start;min-width:0}
+.cc-report>div{min-width:0;flex:1}
+.cc-report p{margin:7px 0 0;color:#69788b;font-size:.72rem;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+.cc-report a{display:inline-block;margin-top:7px;color:#245b91;font-size:.7rem;font-weight:700}
+.cc-report pre{max-width:100%;max-height:220px;overflow:auto;padding:10px;border-radius:8px;background:#f5f7f9;color:#586579;font-size:.66rem;white-space:pre-wrap;overflow-wrap:anywhere}
+.cc-panel h3{margin-top:0;color:#25364c;font-size:.9rem}
+.cc-agent-actions{flex-wrap:wrap}
+.cc-agent-actions .cc-button{flex:1 1 130px}
+@media(max-width:640px){.cc-report{align-items:flex-start}.cc-report em{margin-left:0}.cc-agent-meta{line-height:1.6}}
