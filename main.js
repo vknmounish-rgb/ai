@@ -9,11 +9,24 @@ const SITE_CONFIG = {
 let chatHistory = [];
 let aiUnavailable = false;
 
-function pingZapierWebhook() {
-  fetch('https://hooks.zapier.com/hooks/catch/26526447/ucfeqg8/').catch(() => {});
+function loadScript(src) {
+  return new Promise((resolve, reject) => {
+    if (document.querySelector('script[src="' + src + '"]')) {
+      resolve();
+      return;
+    }
+    const s = document.createElement('script');
+    s.src = src;
+    s.onload = () => resolve();
+    s.onerror = () => reject(new Error('Failed to load ' + src));
+    document.head.appendChild(s);
+  });
 }
 
-async function fetchWithTimeout(url, options, timeoutMs = 8000) {
+// Supabase Auth handles account credentials and browser sessions.
+async function ensureAuth() { return true; }
+
+async function fetchWithTimeout(url, options, timeoutMs = 15000) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -23,56 +36,30 @@ async function fetchWithTimeout(url, options, timeoutMs = 8000) {
   }
 }
 
-async function sendNotification(eventType, payload = {}) {
-  if (!SITE_CONFIG.notifyWebhook) return;
-  const body = {
-    eventType,
-    page: location.pathname,
-    timestamp: new Date().toISOString(),
-    ...payload
-  };
-
-  try {
-    await fetch(SITE_CONFIG.notifyWebhook, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body)
-    });
-  } catch (_) {
-    // no-op in static mode
-  }
-}
-
-function initSiteTracking() {
-  sendNotification('visitor_open', {
-    userAgent: navigator.userAgent,
-    referrer: document.referrer || 'direct'
-  });
-}
-
 function appendMessage(text, role, bodyEl) {
   const div = document.createElement('div');
   div.className = 'vj-msg ' + role;
   div.textContent = text;
   bodyEl.appendChild(div);
   bodyEl.scrollTop = bodyEl.scrollHeight;
+  return div;
 }
 
 function localPreviewReply(message) {
   const text = message.toLowerCase();
-  if (text.includes('price') || text.includes('cost')) {
-    return 'For pricing, share your project scope, number of users, and timeline. We will send a tailored quote on email/WhatsApp.';
+  if (text.includes('price') || text.includes('cost') || text.includes('quote')) {
+    return 'Pricing depends on scope, users and timeline. Share a few details and we will send a tailored quote by email or WhatsApp.';
   }
   if (text.includes('sap')) {
-    return 'We support SAP/SuccessFactors implementation, integration, and optimization. Tell me your module and current challenge.';
+    return 'We work with SAP and SuccessFactors on implementation, integration and ongoing support. Which module or process are you looking at?';
   }
   if (text.includes('cloud')) {
-    return 'We handle cloud migration, governance, and support. Which platform are you using now (Azure/AWS/on-prem)?';
+    return 'We support cloud migration, governance and day-to-day operations. Are you currently on Azure, AWS or on-prem?';
   }
   if (text.includes('security') || text.includes('cyber')) {
-    return 'We can improve your cybersecurity with identity controls, backup and monitoring. Share your current setup to get a plan.';
+    return 'We help with identity, backup, monitoring and incident readiness. Happy to review your current setup if you share a few details.';
   }
-  return 'Thanks for your message. Please share your email or WhatsApp number and our team will respond quickly.';
+  return 'Thanks for your message. Leave your email or WhatsApp number and the team will get back to you shortly.';
 }
 
 function seedWelcome(bodyEl) {
@@ -117,7 +104,7 @@ async function sendMessage(vjInput, vjBody) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
-    }, 8000);
+    }, 15000);
 
     if (!resp.ok) throw new Error('Network error');
     const data = await resp.json();
@@ -146,8 +133,10 @@ function initChatWidget() {
 
   if (toggleBtn) {
     toggleBtn.addEventListener('click', () => {
-      windowEl.classList.toggle('vj-hidden');
-      if (!windowEl.classList.contains('vj-hidden')) inputEl.focus();
+      const isOpening = windowEl.classList.contains('vj-hidden');
+      windowEl.classList.toggle('vj-hidden', !isOpening);
+      toggleBtn.setAttribute('aria-expanded', String(isOpening));
+      if (isOpening) inputEl.focus();
     });
   } else {
     windowEl.classList.remove('vj-hidden');
@@ -163,23 +152,66 @@ function whatsappLink(prefill) {
   return `https://wa.me/${SITE_CONFIG.phoneInternational}?text=${encodeURIComponent(prefill)}`;
 }
 
-document.addEventListener('DOMContentLoaded', () => {
-  pingZapierWebhook();
-  initSiteTracking();
+document.addEventListener('DOMContentLoaded', async () => {
+  await ensureAuth();
   initChatWidget();
+  const navLinks = document.querySelector('.nav-links');
+  if (navLinks && !navLinks.querySelector('[data-secure-login]')) {
+    const loginLink = document.createElement('a');
+    loginLink.href = 'login.html';
+    loginLink.textContent = 'Login';
+    loginLink.setAttribute('data-secure-login', '');
+    navLinks.appendChild(loginLink);
+  }
+
+  // Accessible compact navigation for tablet and mobile layouts.
+  if (navLinks) {
+    const navWrap = navLinks.closest('.nav-wrap');
+    if (navWrap && !navWrap.querySelector('.nav-toggle')) {
+      navLinks.id = navLinks.id || 'primary-navigation';
+
+      const menuButton = document.createElement('button');
+      menuButton.className = 'nav-toggle';
+      menuButton.type = 'button';
+      menuButton.setAttribute('aria-controls', navLinks.id);
+      menuButton.setAttribute('aria-expanded', 'false');
+      menuButton.setAttribute('aria-label', 'Open main navigation');
+      menuButton.innerHTML = '<span class="nav-toggle-lines" aria-hidden="true"><span></span><span></span></span><span>Menu</span>';
+      navWrap.insertBefore(menuButton, navLinks);
+
+      const closeMenu = () => {
+        navLinks.classList.remove('is-open');
+        menuButton.setAttribute('aria-expanded', 'false');
+        menuButton.setAttribute('aria-label', 'Open main navigation');
+      };
+
+      menuButton.addEventListener('click', () => {
+        const isOpening = !navLinks.classList.contains('is-open');
+        navLinks.classList.toggle('is-open', isOpening);
+        menuButton.setAttribute('aria-expanded', String(isOpening));
+        menuButton.setAttribute('aria-label', isOpening ? 'Close main navigation' : 'Open main navigation');
+      });
+
+      navLinks.addEventListener('click', (event) => {
+        if (event.target.closest('a')) closeMenu();
+      });
+
+      document.addEventListener('click', (event) => {
+        if (!navWrap.contains(event.target)) closeMenu();
+      });
+
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') closeMenu();
+      });
+
+      window.addEventListener('resize', () => {
+        if (window.innerWidth > 1080) closeMenu();
+      });
+    }
+  }
 
   document.querySelectorAll('[data-whatsapp-msg]').forEach((el) => {
     el.setAttribute('href', whatsappLink(el.dataset.whatsappMsg));
   });
 
-  const form = document.getElementById('contactForm');
-  if (form) {
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const data = Object.fromEntries(new FormData(form).entries());
-      await sendNotification('contact_form_submit', data);
-      alert('Thanks! Your request was sent. We will contact you shortly on email/WhatsApp.');
-      form.reset();
-    });
-  }
 });

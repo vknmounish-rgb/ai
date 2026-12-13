@@ -9,11 +9,35 @@ const SITE_CONFIG = {
 let chatHistory = [];
 let aiUnavailable = false;
 
-function pingZapierWebhook() {
-  fetch('https://hooks.zapier.com/hooks/catch/26526447/ucfeqg8/').catch(() => {});
+function loadScript(src) {
+  return new Promise((resolve, reject) => {
+    if (document.querySelector('script[src="' + src + '"]')) {
+      resolve();
+      return;
+    }
+    const s = document.createElement('script');
+    s.src = src;
+    s.onload = () => resolve();
+    s.onerror = () => reject(new Error('Failed to load ' + src));
+    document.head.appendChild(s);
+  });
 }
 
-async function fetchWithTimeout(url, options, timeoutMs = 8000) {
+// Supabase Auth handles account credentials and browser sessions.
+async function ensureAuth() { return true; }
+
+/** Ask for login only when the user tries an interactive action. */
+async function requireLoginForAction() {
+  await ensureAuth();
+  if (!window.VJAuth) return true;
+  return window.VJAuth.requireAuth();
+}
+
+function pingZapierWebhook() {
+  // No third-party webhook is called from the public browser.
+}
+
+async function fetchWithTimeout(url, options, timeoutMs = 15000) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -24,11 +48,13 @@ async function fetchWithTimeout(url, options, timeoutMs = 8000) {
 }
 
 async function sendNotification(eventType, payload = {}) {
-  if (!SITE_CONFIG.notifyWebhook) return;
+  // External tracking notifications are disabled; do not forward visitor messages or contact data to a public webhook.
+  return;
   const body = {
     eventType,
     page: location.pathname,
     timestamp: new Date().toISOString(),
+    user: (window.VJAuth && window.VJAuth.currentUser && window.VJAuth.currentUser()) || '',
     ...payload
   };
 
@@ -39,7 +65,7 @@ async function sendNotification(eventType, payload = {}) {
       body: JSON.stringify(body)
     });
   } catch (_) {
-    // no-op in static mode
+    // silent fail for static hosting
   }
 }
 
@@ -56,23 +82,24 @@ function appendMessage(text, role, bodyEl) {
   div.textContent = text;
   bodyEl.appendChild(div);
   bodyEl.scrollTop = bodyEl.scrollHeight;
+  return div;
 }
 
 function localPreviewReply(message) {
   const text = message.toLowerCase();
-  if (text.includes('price') || text.includes('cost')) {
-    return 'For pricing, share your project scope, number of users, and timeline. We will send a tailored quote on email/WhatsApp.';
+  if (text.includes('price') || text.includes('cost') || text.includes('quote')) {
+    return 'Pricing depends on scope, users and timeline. Share a few details and we will send a tailored quote by email or WhatsApp.';
   }
   if (text.includes('sap')) {
-    return 'We support SAP/SuccessFactors implementation, integration, and optimization. Tell me your module and current challenge.';
+    return 'We work with SAP and SuccessFactors on implementation, integration and ongoing support. Which module or process are you looking at?';
   }
   if (text.includes('cloud')) {
-    return 'We handle cloud migration, governance, and support. Which platform are you using now (Azure/AWS/on-prem)?';
+    return 'We support cloud migration, governance and day-to-day operations. Are you currently on Azure, AWS or on-prem?';
   }
   if (text.includes('security') || text.includes('cyber')) {
-    return 'We can improve your cybersecurity with identity controls, backup and monitoring. Share your current setup to get a plan.';
+    return 'We help with identity, backup, monitoring and incident readiness. Happy to review your current setup if you share a few details.';
   }
-  return 'Thanks for your message. Please share your email or WhatsApp number and our team will respond quickly.';
+  return 'Thanks for your message. Leave your email or WhatsApp number and the team will get back to you shortly.';
 }
 
 function seedWelcome(bodyEl) {
@@ -117,7 +144,7 @@ async function sendMessage(vjInput, vjBody) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
-    }, 8000);
+    }, 15000);
 
     if (!resp.ok) throw new Error('Network error');
     const data = await resp.json();
@@ -163,23 +190,21 @@ function whatsappLink(prefill) {
   return `https://wa.me/${SITE_CONFIG.phoneInternational}?text=${encodeURIComponent(prefill)}`;
 }
 
-document.addEventListener('DOMContentLoaded', () => {
-  pingZapierWebhook();
+document.addEventListener('DOMContentLoaded', async () => {
+  await ensureAuth();
   initSiteTracking();
   initChatWidget();
+  const navLinks = document.querySelector('.nav-links');
+  if (navLinks && !navLinks.querySelector('[data-secure-login]')) {
+    const loginLink = document.createElement('a');
+    loginLink.href = 'login.html';
+    loginLink.textContent = 'Login';
+    loginLink.setAttribute('data-secure-login', '');
+    navLinks.appendChild(loginLink);
+  }
 
   document.querySelectorAll('[data-whatsapp-msg]').forEach((el) => {
     el.setAttribute('href', whatsappLink(el.dataset.whatsappMsg));
   });
 
-  const form = document.getElementById('contactForm');
-  if (form) {
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const data = Object.fromEntries(new FormData(form).entries());
-      await sendNotification('contact_form_submit', data);
-      alert('Thanks! Your request was sent. We will contact you shortly on email/WhatsApp.');
-      form.reset();
-    });
-  }
 });

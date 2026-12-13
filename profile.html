@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta name="robots" content="noindex,nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; frame-src 'none'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data:; connect-src 'self' https://xjgdybwdjpnfqehsrofq.supabase.co wss://xjgdybwdjpnfqehsrofq.supabase.co; upgrade-insecure-requests">
+<meta name="referrer" content="strict-origin-when-cross-origin"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>My Profile | VJ CloudTech</title><link rel="stylesheet" href="shared.css">
+<style>
+.profile-shell{width:min(760px,calc(100% - 32px));margin:42px auto}
+.profile-card{background:#fff;border:1px solid var(--line);border-radius:20px;padding:clamp(20px,4vw,34px);box-shadow:var(--shadow)}
+.profile-head{display:flex;align-items:center;gap:16px;margin-bottom:24px}
+.profile-avatar{width:68px;height:68px;border-radius:50%;display:grid;place-items:center;background:#eaf2ff;color:#1454a4;font-size:1.5rem;font-weight:800;overflow:hidden}
+.profile-avatar img{width:100%;height:100%;object-fit:cover}
+.profile-head h1{margin:0 0 5px;color:#123462}
+.profile-muted{color:var(--muted);margin:0;overflow-wrap:anywhere}
+.profile-form{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.profile-field{display:flex;flex-direction:column;gap:6px}
+.profile-field.full{grid-column:1/-1}
+.profile-field label{font-weight:650;color:#334e75;font-size:.9rem}
+.profile-field input{width:100%;padding:12px;border:1px solid #c7d8f7;border-radius:10px;font:inherit}
+.profile-field input:focus{outline:3px solid #d5e5ff;border-color:#3574c5}
+.profile-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px}
+.profile-actions button{min-height:44px}
+.profile-status{min-height:24px;margin-top:14px;color:#28527e}
+.profile-section{padding-top:22px;margin-top:24px;border-top:1px solid #e7edf6}
+.profile-section h2{font-size:1.15rem;color:#123462;margin:0 0 8px}
+.profile-note{font-size:.88rem;line-height:1.55;color:var(--muted)}
+@media(max-width:600px){.profile-form{grid-template-columns:1fr}.profile-field.full{grid-column:auto}.profile-head{align-items:flex-start}}
+</style></head>
+<body>
+<main class="profile-shell">
+<p><a href="/">← VJ CloudTech home</a></p>
+<section class="profile-card">
+<div class="profile-head"><div id="avatar" class="profile-avatar" aria-hidden="true">VJ</div><div><h1>My profile</h1><p id="signedInEmail" class="profile-muted">Checking your account…</p></div></div>
+<form id="profileForm">
+<div class="profile-form">
+<div class="profile-field full"><label for="fullName">Full name</label><input id="fullName" maxlength="100" autocomplete="name" placeholder="Your name"></div>
+<div class="profile-field full"><label for="email">Email address</label><input id="email" type="email" autocomplete="email" required></div>
+<div class="profile-field full"><label for="phone">Phone number</label><input id="phone" type="tel" autocomplete="tel" placeholder="+44…"></div>
+</div>
+<div class="profile-actions"><button id="saveButton" class="btn" type="submit">Save profile</button><button id="signOutButton" class="btn-outline" type="button">Sign out</button></div>
+</form>
+<section id="phoneVerifyPanel" class="profile-section" hidden><h2>Verify your new phone number</h2><p class="profile-note">Enter the SMS code sent to your new number.</p><div class="profile-field"><label for="phoneOtp">SMS verification code</label><input id="phoneOtp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="6-digit code"></div><div class="profile-actions"><button id="verifyPhoneButton" class="btn" type="button">Verify phone number</button></div></section>
+<p id="status" class="profile-status" role="status" aria-live="polite"></p>
+<section class="profile-section"><h2>Account security</h2><p id="mfaStatus" class="profile-note">Checking authenticator status…</p><p class="profile-note">If you change your email address, Supabase may send confirmation links to verify the change. Phone changes require SMS verification to complete.</p><a href="login.html">Sign-in page</a></section>
+</section></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script><script src="supabase-config.js"></script><script src="supabase-auth.js"></script>
+<script>
+(async()=>{
+ const $=id=>document.getElementById(id),client=window.vjSupabase;
+ const status=$('status'),form=$('profileForm'),save=$('saveButton');
+ let originalEmail='',originalPhone='',pendingPhone='';
+ function message(text){status.textContent=text;}
+ function initials(name,email){const source=(name||email||'VJ').trim();return source.split(/[\\s@._-]+/).filter(Boolean).slice(0,2).map(x=>x[0].toUpperCase()).join('')||'VJ';}
+ try{
+  if(!window.VJSecureAuth||!client)throw new Error(window.vjAuthError||'Secure account service is unavailable.');
+  const {data,error}=await client.auth.getUser();if(error)throw error;if(!data.user){location.replace('login.html');return;}
+  const {data:factorData,error:factorError}=await client.auth.mfa.listFactors();if(factorError)throw factorError;
+  const totpFactors=factorData.totp||[],phoneFactors=factorData.phone||[];
+  const assurance=await VJSecureAuth.getAal();
+  if(totpFactors.length!==1||totpFactors[0].status!=='verified'||phoneFactors.length!==0||assurance.currentLevel!=='aal2'){
+   await VJSecureAuth.signOut();
+   location.replace('login.html');
+   return;
+  }
+  const user=data.user,meta=user.user_metadata||{};
+  $('signedInEmail').textContent=user.email||'';
+  $('fullName').value=meta.full_name||meta.name||'';
+  $('email').value=user.email||'';originalEmail=user.email||'';
+  $('phone').value=user.phone||meta.phone||'';originalPhone=user.phone||'';
+  $('avatar').textContent=initials($('fullName').value,user.email);
+  const factor=await VJSecureAuth.getVerifiedTotp();
+  $('mfaStatus').textContent=factor?'Zoho OneAuth connected. Exactly one verified authenticator is required for account access.':'No verified authenticator is connected. You can add one from the sign-in page.';
+ }catch(error){message(error.message);if(error.message.toLowerCase().includes('session'))location.replace('login.html');}
+ form.addEventListener('submit',async event=>{
+  event.preventDefault();save.disabled=true;message('Saving your profile…');
+  try{
+   const {data:current,error:currentError}=await client.auth.getUser();if(currentError)throw currentError;if(!current.user)throw new Error('Your session has expired. Please sign in again.');
+   const fullName=$('fullName').value.trim(),email=$('email').value.trim(),phone=$('phone').value.trim();
+   const metadata={...(current.user.user_metadata||{}),full_name:fullName};
+   const changes={data:metadata};
+   if(email!==originalEmail)changes.email=email;
+   if(phone!==originalPhone)changes.phone=phone;
+   const {data,error}=await client.auth.updateUser(changes);if(error)throw error;
+   if(email!==originalEmail)message('Profile saved. Check your email inboxes and follow the confirmation instructions to finish changing your email address.');
+   else if(phone!==originalPhone){pendingPhone=phone;$('phoneVerifyPanel').hidden=false;message('A verification code has been sent to your new phone number. Enter it below to confirm the change.');}
+   else message('Profile saved successfully.');
+   $('signedInEmail').textContent=data.user?.email||originalEmail;
+   $('avatar').textContent=initials(fullName,originalEmail);
+   if(email===originalEmail)originalEmail=data.user?.email||originalEmail;
+   if(phone===originalPhone)originalPhone=data.user?.phone||originalPhone;
+  }catch(error){message(error.message);}finally{save.disabled=false;}
+ });
+ $('verifyPhoneButton').addEventListener('click',async()=>{const b=$('verifyPhoneButton');b.disabled=true;try{const token=$('phoneOtp').value.trim();if(!/^\d{6}$/.test(token))throw new Error('Enter the 6-digit SMS code.');const {error}=await client.auth.verifyOtp({phone:pendingPhone,token,type:'phone_change'});if(error)throw error;originalPhone=pendingPhone;pendingPhone='';$('phoneVerifyPanel').hidden=true;message('Your phone number has been verified successfully.');}catch(error){message(error.message);}finally{b.disabled=false;}});
+ $('signOutButton').addEventListener('click',async()=>{const b=$('signOutButton');b.disabled=true;try{await VJSecureAuth.signOut();location.replace('login.html');}catch(error){message(error.message);b.disabled=false;}});
+})();
+</script></body></html>
