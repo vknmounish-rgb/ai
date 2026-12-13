@@ -45,20 +45,15 @@
    <button type="button" class="cc-tab" data-view="reports">Reports</button>
   </nav>
 
-  <div class="cc-demo-notice"><span class="cc-info">i</span><p><strong>Live backend connected.</strong> Dashboard metrics, agent configuration, execution history, reports and approvals are read from the secured database. Research runs are manual; scheduled jobs and mailbox access are not enabled yet.</p></div>
+  <div class="cc-demo-notice"><span class="cc-info">i</span><p><strong>Live database connected.</strong> Agent settings, execution history, reports and approvals load from Supabase. Daily schedules are configured for UK local time. Research results still depend on the AI provider and must be checked before business decisions. Mailbox access is not connected.</p></div>
+  <div id="ccNotice" class="cc-notice" role="status" aria-live="polite" hidden></div>
 
   <main id="ccViews" class="cc-content"></main>
   <footer class="cc-footer"><span>VJ CLOUDTECH LTD · PRIVATE ADMIN WORKSPACE</span><span>Director approval required for external actions</span></footer>
  </div>
 </div>
 
-<dialog id="ccAgentDialog" class="cc-dialog">
- <form method="dialog"><button class="cc-dialog-close" aria-label="Close">×</button></form>
- <div class="cc-dialog-kicker">AGENT DETAILS</div><h2 id="ccDialogTitle">Agent configuration</h2><p id="ccDialogText"></p>
- <div class="cc-dialog-status"><span>Configuration status</span><strong>Role defined · Not deployed</strong></div>
- <p class="cc-dialog-foot">Agent configuration and execution will be enabled after the secure backend and database are deployed. No external action can run from this prototype.</p>
- <button type="button" id="ccDialogDone" class="cc-button cc-primary">Close</button>
-</dialog>
+
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script>
 <script src="supabase-config.js"></script><script src="supabase-auth.js"></script><script src="command-centre.js"></script>
