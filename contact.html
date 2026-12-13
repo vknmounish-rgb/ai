@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; frame-src 'none'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: https://images.unsplash.com https://xjgdybwdjpnfqehsrofq.supabase.co; connect-src 'self' https://xjgdybwdjpnfqehsrofq.supabase.co wss://xjgdybwdjpnfqehsrofq.supabase.co https://formspree.io; form-action 'self' https://formspree.io; upgrade-insecure-requests">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; frame-src 'none'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: https://images.unsplash.com https://xjgdybwdjpnfqehsrofq.supabase.co; connect-src 'self' https://xjgdybwdjpnfqehsrofq.supabase.co wss://xjgdybwdjpnfqehsrofq.supabase.co; form-action 'self'; upgrade-insecure-requests">
 <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -102,14 +102,14 @@
             <a class="btn" data-whatsapp-msg="Hello VJ CloudTech, I would like to discuss IT or SAP support." target="_blank" rel="noopener">Open WhatsApp</a>
           </div>
         </article>
-        <form class="card" id="contactForm" method="POST" action="https://formspree.io/f/mqenanop">
+        <form class="card" id="contactForm" method="POST">
           <div class="content">
             <h3>Request a consultation</h3>
             <input name="name" autocomplete="name" required placeholder="Full name" class="vj-input" style="margin:8px 0">
             <input name="email" type="email" autocomplete="email" required placeholder="Business email" class="vj-input" style="margin:8px 0">
             <input name="company" placeholder="Company" class="vj-input" style="margin:8px 0">
             <input name="phone" placeholder="Phone / WhatsApp" class="vj-input" style="margin:8px 0">
-            <input type="hidden" name="_subject" value="New VJ CloudTech website enquiry"><input type="text" name="_gotcha" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px"><textarea name="message" rows="6" required placeholder="Tell us about your goals, timeline and current challenges" class="vj-input" style="margin:8px 0;border-radius:12px"></textarea>
+            <input type="hidden" name="_subject" value="New VJ CloudTech website enquiry"><input type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px"><textarea name="message" rows="6" required placeholder="Tell us about your goals, timeline and current challenges" class="vj-input" style="margin:8px 0;border-radius:12px"></textarea>
             <button class="btn" id="contactSubmit" type="submit">Send consultation request</button>
             <p id="contactFormStatus" role="status" aria-live="polite" hidden style="margin-top:12px"></p>
           </div>
@@ -167,13 +167,21 @@
         status.hidden = true;
 
         try {
-          const response = await fetch(form.action, {
+          const formData = new FormData(form);
+          const payload = Object.fromEntries(formData.entries());
+          const response = await fetch('https://xjgdybwdjpnfqehsrofq.supabase.co/functions/v1/notify-lead', {
             method: 'POST',
-            body: new FormData(form),
-            headers: { Accept: 'application/json' }
+            headers: {
+              'Content-Type': 'application/json',
+              'apikey': window.VJ_SUPABASE_ANON_KEY
+            },
+            body: JSON.stringify(payload)
           });
 
-          if (!response.ok) throw new Error('Form submission failed');
+          const result = await response.json().catch(() => ({}));
+          if (!response.ok || result.ok !== true) {
+            throw new Error(result.error || 'Form submission failed');
+          }
 
           form.reset();
           submitButton.textContent = 'Sent';
