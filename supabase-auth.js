@@ -79,12 +79,15 @@
         };
       }
 
-      // Replace only a single abandoned, unverified setup. Verified factors are
-      // never silently removed or replaced.
+      // Preserve an unfinished setup. Automatically deleting it on every login
+      // changes the secret/QR and can trap the user in a repeated setup loop.
       const pending = totp.find((factor) => factor.status === 'unverified');
       if (pending) {
-        const { error: removeError } = await client.auth.mfa.unenroll({ factorId: pending.id });
-        if (removeError) throw removeError;
+        return {
+          mode: 'pending',
+          factorId: pending.id,
+          factorName: 'Zoho OneAuth'
+        };
       }
 
       const { data: setup, error: setupError } = await client.auth.mfa.enroll({
@@ -100,6 +103,21 @@
         qrCode: setup.totp.qr_code,
         secret: setup.totp.secret
       };
+    },
+    async restartPendingTotpEnrollment(factorId) {
+      const { data: listed, error: listError } = await client.auth.mfa.listFactors();
+      if (listError) throw listError;
+      const pending = (listed.totp || []).find((factor) => factor.id === factorId && factor.status === 'unverified');
+      if (!pending) throw new Error('The unfinished authenticator setup was not found. Sign in again.');
+      const { error: removeError } = await client.auth.mfa.unenroll({ factorId: pending.id });
+      if (removeError) throw removeError;
+      const { data, error } = await client.auth.mfa.enroll({
+        factorType: 'totp',
+        issuer: 'VJ CloudTech',
+        friendlyName: 'VJ CloudTech - OneAuth'
+      });
+      if (error) throw error;
+      return { factorId: data.id, qrCode: data.totp.qr_code, secret: data.totp.secret };
     },
     async beginTotpEnrollment() {
       const { data: listed, error: listError } = await client.auth.mfa.listFactors();
