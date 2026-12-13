@@ -235,3 +235,8 @@ section{padding:74px 0}
 .cc-notice{margin:12px 0;padding:12px 15px;border:1px solid #cbdcf0;border-radius:11px;background:#f2f7fd;color:#24476c;font-size:.86rem;line-height:1.5}
 .cc-notice[data-type="error"]{border-color:#f0caca;background:#fff5f5;color:#8c2929}
 .cc-notice[data-type="success"]{border-color:#c7e5d3;background:#f3fbf6;color:#21643c}
+
+/* Contact form sizing and visible field labels */
+#contactForm .content label{display:block;margin:12px 0 5px;color:#334e75;font-size:.84rem;font-weight:650}
+#contactForm .vj-input{display:block;width:100%;box-sizing:border-box;min-width:0}
+#contactForm #contactSubmit{margin-top:14px}
