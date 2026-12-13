@@ -54,52 +54,8 @@
         await client.auth.signOut();
         throw new Error('Verify your email address before signing in. Check your inbox for the confirmation code.');
       }
-      // Supabase's documented sign-in flow is: password sign-in, list the
-      // user's factors, then challenge a verified factor before granting access.
-      const factor = await getVerifiedTotp();
-      const aal = await getAal();
-
-      if (factor) {
-        return {
-          mode: 'challenge',
-          user,
-          factorId: factor.id,
-          factorName: factor.friendly_name || 'your authenticator'
-        };
-      }
-
-      // An unverified factor is not eligible for a login challenge.
-      // Keep login separate from enrollment: never start or finish setup here.
-      const pendingFactor = (await getTotpFactors()).find((item) => item.status === 'unverified');
-      if (pendingFactor) {
-        // Password authentication has succeeded. Remove only the abandoned,
-        // unverified TOTP factor so its friendly name can be reused.
-        const { error: removeError } = await client.auth.mfa.unenroll({ factorId: pendingFactor.id });
-        if (removeError) throw removeError;
-      }
-      if (!factor) {
-        const { data: setup, error: setupError } = await client.auth.mfa.enroll({
-          factorType: 'totp',
-          issuer: 'VJ CloudTech',
-          friendlyName: 'VJ CloudTech authenticator'
-        });
-        if (setupError) throw setupError;
-        return {
-          mode: 'enroll',
-          user,
-          factorId: setup.id,
-          qrCode: setup.totp.qr_code,
-          secret: setup.totp.secret
-        };
-      }
-
-      // AAL2 being required without a readable verified factor must not
-      // silently downgrade the account to password-only access.
-      if (aal.nextLevel === 'aal2') {
-        await client.auth.signOut();
-        throw new Error('This account requires authenticator verification, but no verified authenticator is available. Please contact support.');
-      }
-
+      // Standard password-only website sign-in. No authenticator challenge or
+      // enrollment is started from the login page.
       return { mode: 'ok', user };
     },
     async beginTotpEnrollment() {
