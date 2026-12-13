@@ -1,7 +1,7 @@
 /* VJ CloudTech Supabase Auth. Password verification and hashing are handled by Supabase Auth.
    The browser stores only the Supabase-managed session, never the user's password. */
 (() => {
-  const ADMIN_EMAIL = 'vijaynellore@vjct.co.uk';
+  const ADMIN_EMAIL = 'vjcloudtech@vjct.co.uk';
   const url = window.VJ_SUPABASE_URL;
   const key = window.VJ_SUPABASE_ANON_KEY;
   if (!url || !key || url.includes('PASTE_') || key.includes('PASTE_')) {
