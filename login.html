@@ -41,21 +41,14 @@
 <label for="otp">Authenticator code</label><input id="otp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,8}" maxlength="8" placeholder="6-digit code">
 <button id="verifyButton" class="btn" type="button">Verify and continue</button>
 </section>
-<section id="mfaOffer" class="auth-panel" hidden>
-<h2>Add another layer of security?</h2>
-<p>Protect your account with Microsoft Authenticator, Google Authenticator or another compatible app. You can choose to set it up now or do it later.</p>
-<button id="setupMfaButton" class="btn" type="button">Set up authenticator</button>
-<button id="skipMfaButton" class="btn" type="button" style="background:#fff;color:#17417c;border:1px solid #c7d8f7">Maybe later</button>
-</section>
 <section id="mfaEnroll" class="auth-panel" hidden>
-<h2>Connect your authenticator</h2>
-<p>Scan this QR code in Microsoft Authenticator, Google Authenticator or another app that supports time-based one-time passwords (TOTP). If scanning is unavailable, enter the setup key manually.</p>
-<img id="enrollQr" class="auth-qr" alt="Authenticator setup QR code">
+<h2>Set up your sign-in authenticator</h2>
+<p>Your previous authenticator setup is unavailable. Scan this new QR code in Microsoft Authenticator, Google Authenticator or another TOTP app, then enter the current six-digit code. This step is required before sign-in can finish.</p>
+<img id="enrollQr" class="auth-qr" alt="New authenticator setup QR code">
 <p><strong>Manual setup key</strong></p><code id="enrollSecret" class="auth-secret"></code>
-<label for="enrollCode">Enter the current code from your authenticator app</label>
+<label for="enrollCode">Authenticator code</label>
 <input id="enrollCode" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="000000">
-<button id="confirmMfaButton" class="btn" type="button">Verify and enable</button>
-<button id="cancelMfaButton" class="btn" type="button" style="background:#fff;color:#17417c;border:1px solid #c7d8f7">Cancel setup</button>
+<button id="confirmMfaButton" class="btn" type="button">Verify authenticator and continue</button>
 </section>
 <p id="status" class="auth-status" role="status" aria-live="polite"></p>
 <p class="auth-intro" style="text-align:center;margin-top:22px;font-size:.9rem">Protected sign-in · <a href="contact.html">Need help?</a></p>
@@ -67,65 +60,47 @@
  let pending=null;
  const form=document.getElementById('loginForm'),step=document.getElementById('mfaStep');
  const status=document.getElementById('status'),button=document.getElementById('signInButton');
- const otp=document.getElementById('otp');
- const offer=document.getElementById('mfaOffer'),enrollPanel=document.getElementById('mfaEnroll');
+ const otp=document.getElementById('otp'),enrollPanel=document.getElementById('mfaEnroll');
  let enrollmentFactorId=null;
- function showPanel(panel){offer.hidden=true;enrollPanel.hidden=true;step.hidden=true;form.hidden=true;panel.hidden=false;}
- async function completeSignIn(user){status.textContent='Signed in successfully.';location.replace('/');}
- document.getElementById('setupMfaButton').addEventListener('click',async()=>{
-  const b=document.getElementById('setupMfaButton');b.disabled=true;status.textContent='Preparing secure authenticator setup…';
-  try{
-   const setup=await VJSecureAuth.beginTotpEnrollment();enrollmentFactorId=setup.factorId;
-   document.getElementById('enrollQr').src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(setup.qrCode);
-   document.getElementById('enrollSecret').textContent=setup.secret;
-   showPanel(enrollPanel);status.textContent='';
-  }catch(error){showError(error);b.disabled=false;}
- });
- document.getElementById('confirmMfaButton').addEventListener('click',async()=>{
-  const b=document.getElementById('confirmMfaButton');b.disabled=true;status.textContent='Verifying authenticator…';
-  try{const result=await VJSecureAuth.verifyTotpEnrollment(enrollmentFactorId,document.getElementById('enrollCode').value);await completeSignIn(result.data.user);}
-  catch(error){showError(error);b.disabled=false;document.getElementById('enrollCode').select();}
- });
- document.getElementById('cancelMfaButton').addEventListener('click',async()=>{
-  const b=document.getElementById('cancelMfaButton');b.disabled=true;
-  try{await VJSecureAuth.cancelTotpEnrollment(enrollmentFactorId);enrollmentFactorId=null;enrollPanel.hidden=true;await completeSignIn(pending.user);}
-  catch(error){showError(error);b.disabled=false;}
- });
- document.getElementById('skipMfaButton').addEventListener('click',()=>completeSignIn(pending.user));
+ function showError(error){status.textContent=error?.message||String(error);}
+ async function completeSignIn(){status.textContent='Signed in successfully.';location.replace('/');}
  const password=document.getElementById('password'),togglePassword=document.getElementById('togglePassword');
  togglePassword.addEventListener('click',()=>{const visible=password.type==='password';password.type=visible?'text':'password';togglePassword.textContent=visible?'Hide':'Show';togglePassword.setAttribute('aria-label',visible?'Hide password':'Show password');togglePassword.setAttribute('aria-pressed',String(visible));});
- function showError(error){status.textContent=error?.message||String(error);}
- function nextPage(user){location.replace((user?.email||'').toLowerCase()===VJSecureAuth.ADMIN_EMAIL?'link-storage.html':'index.html');}
  form.addEventListener('submit',async event=>{
   event.preventDefault();status.textContent='Checking your account…';button.disabled=true;
   try{
    if(!window.VJSecureAuth)throw new Error(window.vjAuthError||'Secure login is unavailable.');
-   pending=await VJSecureAuth.startSignIn(document.getElementById('email').value,document.getElementById('password').value);
-   if(pending.mode==='ok'){await completeSignIn(pending.user);return;}
+   pending=await VJSecureAuth.startSignIn(document.getElementById('email').value,password.value);
+   if(pending.mode==='ok'){await completeSignIn();return;}
    form.hidden=true;
-   if(pending.mode==='enrollment_pending'){
+   if(pending.mode==='enroll'){
     enrollmentFactorId=pending.factorId;
-    step.hidden=true;enrollPanel.hidden=false;
-    document.querySelector('#mfaEnroll h2').textContent='Finish authenticator setup';
-    document.querySelector('#mfaEnroll p').textContent='Your account has an unfinished authenticator setup. Use the same authenticator app you originally scanned, then enter its current code below. The existing setup has been preserved.';
-    document.getElementById('enrollQr').hidden=true;
-    document.getElementById('enrollSecret').parentElement.hidden=true;
-    document.getElementById('cancelMfaButton').hidden=true;
+    document.getElementById('enrollQr').src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(pending.qrCode);
+    document.getElementById('enrollSecret').textContent=pending.secret;
+    enrollPanel.hidden=false;
     document.getElementById('enrollCode').focus();
+    status.textContent='Your old authenticator is unavailable. Connect a new one to continue.';
    }else{
     step.hidden=false;
-    const factorLabel=pending.factorName?'Open '+pending.factorName+' and enter its current code.':'Open your authenticator app and enter its current code.';
-    step.querySelector('p').textContent=factorLabel;otp.focus();
+    step.querySelector('p').textContent=pending.factorName?'Open '+pending.factorName+' and enter its current code.':'Open your authenticator app and enter its current code.';
+    otp.focus();status.textContent='';
    }
-   status.textContent='';
   }catch(error){showError(error);button.disabled=false;}
+ });
+ document.getElementById('confirmMfaButton').addEventListener('click',async()=>{
+  const b=document.getElementById('confirmMfaButton');b.disabled=true;status.textContent='Verifying your new authenticator…';
+  try{
+   const result=await VJSecureAuth.verifyTotpEnrollment(enrollmentFactorId,document.getElementById('enrollCode').value);
+   if(!result?.data?.user)throw new Error('Authenticator verified, but the account session could not be confirmed. Please sign in again.');
+   await completeSignIn();
+  }catch(error){showError(error);b.disabled=false;document.getElementById('enrollCode').select();}
  });
  document.getElementById('verifyButton').addEventListener('click',async()=>{
   const verify=document.getElementById('verifyButton');verify.disabled=true;status.textContent='Verifying code…';
   try{
    if(!pending)throw new Error('Your sign-in step expired. Please sign in again.');
    await VJSecureAuth.verifyCode(pending.factorId,null,otp.value);
-   await completeSignIn(pending.user);
+   await completeSignIn();
   }catch(error){showError(error);verify.disabled=false;otp.select();}
  });
 })();
