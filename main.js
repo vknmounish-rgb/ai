@@ -105,7 +105,7 @@ function initChatWidget() {
   });
 }
 
-function initNavigation() {
+function whatsappLink(message) {\n  const phone = '447563716225';\n  return 'https://wa.me/' + phone + '?text=' + encodeURIComponent(message || 'Hello VJ CloudTech, I would like to make an enquiry.');\n}\n\nfunction initNavigation() {
   const navLinks = document.querySelector('.nav-links');
   if (!navLinks) return;
   const navWrap = navLinks.closest('.nav-wrap');
