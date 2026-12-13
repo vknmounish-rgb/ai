@@ -1,5 +1,5 @@
 (() => {
- const ADMIN_EMAIL='vjcloudtech@vjct.co.uk';
+ const ADMIN_EMAIL = window.VJSecureAuth?.ADMIN_EMAIL || '';
  const gate=document.getElementById('ccGate'),gateMessage=document.getElementById('ccGateMessage'),loginLink=document.getElementById('ccLoginLink'),app=document.getElementById('ccApp');
  const client=()=>window.VJSecureAuth?.client;
  const AGENTS=[
