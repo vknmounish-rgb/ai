@@ -1,7 +1,7 @@
 /* VJ CloudTech account menu and private profile avatars.
    Credentials stay in Supabase Auth. Avatar objects are private and scoped to the user's UUID. */
 (() => {
-  const ADMIN_EMAIL = 'vijaynellore@vjct.co.uk';
+  const ADMIN_EMAIL = window.VJSecureAuth?.ADMIN_EMAIL || 'vjcloudtech@vjct.co.uk';
   const COMMAND_CENTRE_ADMIN_EMAIL = 'vjcloudtech@vjct.co.uk';
   const COMMAND_CENTRE_URL = '/command-centre.html';
   const BUCKET = 'profile-avatars';
