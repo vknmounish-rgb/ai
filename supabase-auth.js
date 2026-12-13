@@ -101,6 +101,7 @@
         user,
         factorId: setup.id,
         qrCode: setup.totp.qr_code,
+        uri: setup.totp.uri,
         secret: setup.totp.secret
       };
     },
@@ -117,7 +118,7 @@
         friendlyName: 'VJ CloudTech - OneAuth'
       });
       if (error) throw error;
-      return { factorId: data.id, qrCode: data.totp.qr_code, secret: data.totp.secret };
+      return { factorId: data.id, qrCode: data.totp.qr_code, uri: data.totp.uri, secret: data.totp.secret };
     },
     async beginTotpEnrollment() {
       const { data: listed, error: listError } = await client.auth.mfa.listFactors();
