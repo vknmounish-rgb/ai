@@ -102,9 +102,22 @@
    if(!window.VJSecureAuth)throw new Error(window.vjAuthError||'Secure login is unavailable.');
    pending=await VJSecureAuth.startSignIn(document.getElementById('email').value,document.getElementById('password').value);
    if(pending.mode==='ok'){await completeSignIn(pending.user);return;}
-   form.hidden=true;step.hidden=false;
-   const factorLabel=pending.factorName?'Open '+pending.factorName+' and enter its current code.':'Open your authenticator app and enter its current code.';
-   step.querySelector('p').textContent=factorLabel;otp.focus();status.textContent='';
+   form.hidden=true;
+   if(pending.mode==='enrollment_pending'){
+    enrollmentFactorId=pending.factorId;
+    step.hidden=true;enrollPanel.hidden=false;
+    document.querySelector('#mfaEnroll h2').textContent='Finish authenticator setup';
+    document.querySelector('#mfaEnroll p').textContent='Your account has an unfinished authenticator setup. Use the same authenticator app you originally scanned, then enter its current code below. The existing setup has been preserved.';
+    document.getElementById('enrollQr').hidden=true;
+    document.getElementById('enrollSecret').parentElement.hidden=true;
+    document.getElementById('cancelMfaButton').hidden=true;
+    document.getElementById('enrollCode').focus();
+   }else{
+    step.hidden=false;
+    const factorLabel=pending.factorName?'Open '+pending.factorName+' and enter its current code.':'Open your authenticator app and enter its current code.';
+    step.querySelector('p').textContent=factorLabel;otp.focus();
+   }
+   status.textContent='';
   }catch(error){showError(error);button.disabled=false;}
  });
  document.getElementById('verifyButton').addEventListener('click',async()=>{
