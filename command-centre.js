@@ -124,7 +124,11 @@
    alert('Research completed and saved as a report. Findings are unverified until Director review.');
    await refresh();
    if(current!=='reports')setView('reports');
-  }catch(e){alert('Agent run failed: '+(e.message||String(e)));await refresh().catch(()=>{});}
+  }catch(e){
+   let message=e?.message||String(e);
+   try{if(e?.context?.clone){const response=e.context.clone();const payload=await response.json();if(payload?.error)message=payload.error;}}catch{}
+   alert('Agent run failed: '+message);await refresh().catch(()=>{});
+  }
   finally{busy=false;}
  }
  async function agentStatus(id,enabled){
