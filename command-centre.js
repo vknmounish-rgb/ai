@@ -23,6 +23,7 @@
  let current='overview',busy=false;
  const $=id=>document.getElementById(id);
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const safeExternalUrl=value=>{try{const url=new URL(String(value||''));return url.protocol==='https:'?url.href:'';}catch{return '';}};
  const date=v=>v?new Date(v).toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/London'}):'—';
  const empty=(msg)=>'<div class="cc-empty-state">'+esc(msg)+'</div>';
  const tag=s=>'<span class="cc-view-tag">'+esc(String(s||'unknown').replaceAll('_',' ').toUpperCase())+'</span>';
@@ -96,7 +97,7 @@
   const idMap={uk:'VJCT-AGENT-001',global:'VJCT-AGENT-002',microsoft:'VJCT-AGENT-003',sap:'VJCT-AGENT-004',ai:'VJCT-AGENT-005'};
   const rows=data.opportunities.filter(o=>key==='ai'?o.agent_id===idMap[key]||o.category==='ai':o.agent_id===idMap[key]);
   return heading(VIEWS.find(v=>v[0]===key)[1],'Verified source-backed opportunities and their review status.')+
-   (rows.length?'<div class="cc-report-list">'+rows.map(o=>'<article class="cc-report"><div><strong>'+esc(o.title)+'</strong><small>'+esc(o.buyer_or_customer||'Buyer not recorded')+' · '+esc(o.country||'Country unknown')+' · '+tag(o.verification_status)+'</small><small>Deadline: '+date(o.deadline_at)+' · Score: '+esc(o.suitability_score??'Not assessed')+'</small>'+(o.source_url?'<a href="'+esc(o.source_url)+'" target="_blank" rel="noopener noreferrer">Open source notice</a>':'')+'<p>'+esc(o.description||'No description recorded.')+'</p></div></article>').join('')+'</div>':empty('No records for this specialist yet. Run the agent to research current sources; new findings remain unverified until reviewed.'))+
+   (rows.length?'<div class="cc-report-list">'+rows.map(o=>'<article class="cc-report"><div><strong>'+esc(o.title)+'</strong><small>'+esc(o.buyer_or_customer||'Buyer not recorded')+' · '+esc(o.country||'Country unknown')+' · '+tag(o.verification_status)+'</small><small>Deadline: '+date(o.deadline_at)+' · Score: '+esc(o.suitability_score??'Not assessed')+'</small>'+(safeExternalUrl(o.source_url)?'<a href="'+esc(safeExternalUrl(o.source_url))+'" target="_blank" rel="noopener noreferrer">Open source notice</a>':'')+'<p>'+esc(o.description||'No description recorded.')+'</p></div></article>').join('')+'</div>':empty('No records for this specialist yet. Run the agent to research current sources; new findings remain unverified until reviewed.'))+
    '<div class="cc-agent-actions">'+button('Run this agent','run:'+idMap[key])+'</div>';
  }
  function renderSales(){
