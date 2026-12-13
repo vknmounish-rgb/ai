@@ -49,10 +49,10 @@
 </section>
 <section id="mfaEnroll" class="auth-panel" hidden>
 <h2>Connect your authenticator</h2>
-<p>Scan this QR code in Microsoft Authenticator. If scanning is unavailable, enter the setup key manually.</p>
+<p>Scan this QR code in Microsoft Authenticator, Google Authenticator or another app that supports time-based one-time passwords (TOTP). If scanning is unavailable, enter the setup key manually.</p>
 <img id="enrollQr" class="auth-qr" alt="Authenticator setup QR code">
 <p><strong>Manual setup key</strong></p><code id="enrollSecret" class="auth-secret"></code>
-<label for="enrollCode">Enter the 6-digit code from your app</label>
+<label for="enrollCode">Enter the current code from your authenticator app</label>
 <input id="enrollCode" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="000000">
 <button id="confirmMfaButton" class="btn" type="button">Verify and enable</button>
 <button id="cancelMfaButton" class="btn" type="button" style="background:#fff;color:#17417c;border:1px solid #c7d8f7">Cancel setup</button>
@@ -101,7 +101,6 @@
   try{
    if(!window.VJSecureAuth)throw new Error(window.vjAuthError||'Secure login is unavailable.');
    pending=await VJSecureAuth.startSignIn(document.getElementById('email').value,document.getElementById('password').value);
-   if(pending.mode==='ok'){await completeSignIn(pending.user);return;}
    if(pending.mode==='ok'){await completeSignIn(pending.user);return;}
    form.hidden=true;step.hidden=false;
    const factorLabel=pending.factorName?'Open '+pending.factorName+' and enter its current code.':'Open your authenticator app and enter its current code.';
