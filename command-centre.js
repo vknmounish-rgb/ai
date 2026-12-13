@@ -49,13 +49,15 @@
   const configured=data.agents.length, running=data.agents.filter(a=>a.status==='running').length, paused=data.agents.filter(a=>a.status==='paused'||!a.enabled).length, failed=data.agents.filter(a=>a.status==='failed').length;
   const verified=data.opportunities.filter(o=>o.verification_status==='verified').length, high=data.opportunities.filter(o=>o.verification_status==='verified'&&Number(o.suitability_score)>=75).length;
   const pending=data.approvals.filter(a=>a.status==='pending').length, upcoming=data.opportunities.filter(o=>o.deadline_at&&new Date(o.deadline_at)>new Date()).sort((a,b)=>new Date(a.deadline_at)-new Date(b.deadline_at)).slice(0,5);
-  const recent=data.executions[0];
+  const latestByAgent=new Map();
+  data.reports.filter(r=>r.report_type==='agent_research'&&r.generated_by_agent).forEach(r=>{if(!latestByAgent.has(r.generated_by_agent))latestByAgent.set(r.generated_by_agent,r);});
+  const dailyRows=AGENTS.map(a=>({agent:a,report:latestByAgent.get(a.id)}));
   return heading('Executive Overview','Operational figures from the live VJCT database. No demo activity is included.')+
    '<div class="cc-kpis">'+kpi('Configured agents',configured,'Coordinator plus specialist agents')+kpi('Running agents',running,'Currently executing')+kpi('Paused / disabled',paused,'Not scheduled to run')+kpi('Failed agents',failed,'Require attention')+
    kpi('Verified opportunities',verified,'Source-verified records only')+kpi('High-priority opportunities',high,'Verified score ≥ 75')+kpi('Pending approvals',pending,'Director review required')+kpi('Active sales leads',data.leads.filter(x=>!['won','lost','closed'].includes(x.pipeline_stage)).length,'Open pipeline records')+'</div>'+
    '<div class="cc-grid-two"><article class="cc-panel"><div class="cc-panel-heading"><div><h3>Upcoming deadlines</h3><p>From stored opportunity records</p></div></div>'+(upcoming.length?upcoming.map(o=>'<div class="cc-report"><div><strong>'+esc(o.title)+'</strong><small>'+esc(o.buyer_or_customer||'Buyer not recorded')+'</small></div><em>'+date(o.deadline_at)+'</em></div>').join(''):empty('No opportunity deadlines are recorded.'))+'</article>'+
-   '<article class="cc-panel"><div class="cc-panel-heading"><div><h3>Latest execution</h3><p>Actual agent execution history</p></div></div>'+(recent?'<strong>'+esc(recent.agent_id)+'</strong><p>'+esc(recent.status)+' · '+date(recent.created_at)+'</p><p>'+esc(recent.summary||'No execution summary yet.')+'</p>':empty('No agent executions have been recorded.'))+'</article></div>'+
-   '<article class="cc-panel" style="margin-top:13px"><div class="cc-panel-heading"><div><h3>Specialist agents</h3><p>Current backend configuration</p></div>'+button('Manage agents','nav:agents')+'</div><div class="cc-agent-mini-grid">'+data.agents.map(a=>'<div class="cc-agent-mini"><span class="cc-agent-icon">'+esc(a.agent_id.split('-').at(-1))+'</span><div><strong>'+esc(a.name)+'</strong><small>'+esc(a.status)+' · '+(a.enabled?'Enabled':'Disabled')+'</small></div></div>').join('')+'</div></article>';
+   '<article class="cc-panel"><div class="cc-panel-heading"><div><h3>Latest execution</h3><p>Actual agent execution history</p></div></div>'+(data.executions[0]?'<strong>'+esc(data.executions[0].agent_id)+'</strong><p>'+esc(data.executions[0].status)+' · '+date(data.executions[0].created_at)+'</p><p>'+esc(data.executions[0].summary||'No execution summary yet.')+'</p>':empty('No agent executions have been recorded.'))+'</article></div>'+
+   '<article class="cc-panel cc-daily-updates" style="margin-top:13px"><div class="cc-panel-heading"><div><h3>Daily Agent Updates</h3><p>Automated daily runs from 8:00 AM UK time · manual runs are separate</p></div>'+button('Refresh updates','refresh')+'</div><div class="cc-daily-list">'+dailyRows.map(({agent,report})=>'<div class="cc-daily-row"><div class="cc-daily-agent"><strong>'+esc(agent.name)+'</strong><small>'+(report?'Updated '+date(report.generated_at):'Awaiting first scheduled report')+'</small></div><div class="cc-daily-summary">'+(report?esc((report.content?.markdown||'Report saved.').slice(0,320)):'No report yet')+'</div><div class="cc-daily-actions">'+(report?tag('Updated'):tag('Pending'))+button('Run now','run:'+agent.id)+'</div></div>').join('')+'</div></article>';
  }
  function renderAgents(){
   const list=[...data.agents].sort((a,b)=>a.agent_id.localeCompare(b.agent_id));
@@ -94,7 +96,7 @@
  }
  function renderSettings(){
   return heading('Settings and Integrations','Connection state is based on integration records. Secrets are never displayed here.')+
-  '<div class="cc-settings-grid">'+[['OpenAI web research','Responses API · web_search', 'Requires OPENAI_API_KEY in Edge Function secrets'],['Procurement portals','Find a Tender, Contracts Finder and official portals','Web research runs are on-demand until scheduler is enabled'],['Business email','Zoho Mail or another authorised provider','Not connected · no mailbox permissions granted'],['Private documents','Supabase private storage bucket','Director-only bucket created'],['Daily schedule','Europe/London','Cron extensions and Vault credentials not configured']].map(x=>'<article class="cc-setting"><span>'+esc(x[0])+'</span><strong>'+esc(x[1])+'</strong><small>'+esc(x[2])+'</small></article>').join('')+'</div>'+
+  '<div class="cc-settings-grid">'+[['OpenAI web research','Responses API · web_search', 'Requires OPENAI_API_KEY in Edge Function secrets'],['Procurement portals','Find a Tender, Contracts Finder and official portals','Web research runs are on-demand until scheduler is enabled'],['Business email','Zoho Mail or another authorised provider','Not connected · no mailbox permissions granted'],['Private documents','Supabase private storage bucket','Director-only bucket created'],['Daily schedule','08:00 daily · Europe/London','Scheduler trigger and trusted server-side authorisation are not configured yet']].map(x=>'<article class="cc-setting"><span>'+esc(x[0])+'</span><strong>'+esc(x[1])+'</strong><small>'+esc(x[2])+'</small></article>').join('')+'</div>'+
   '<article class="cc-panel" style="margin-top:13px"><h3>Agent schedule records</h3>'+ (data.jobs.length?data.jobs.map(j=>'<p>'+esc(j.job_name)+' · '+esc(j.cron_expression)+' · '+(j.enabled?'Enabled':'Disabled')+'</p>').join(''):empty('No active scheduled jobs. Daily automation is not yet enabled.'))+'</article>'+
   '<article class="cc-panel" style="margin-top:13px"><h3>Company capability evidence</h3>'+empty('No verified company capability evidence has been entered. Agents must not claim certifications, partner rights, insurance or delivery history without evidence.')+'</article>';
  }
@@ -122,7 +124,11 @@
    alert('Research completed and saved as a report. Findings are unverified until Director review.');
    await refresh();
    if(current!=='reports')setView('reports');
-  }catch(e){alert('Agent run failed: '+(e.message||String(e)));await refresh().catch(()=>{});}
+  }catch(e){
+   let message=e?.message||String(e);
+   try{if(e?.context?.clone){const response=e.context.clone();const payload=await response.json();if(payload?.error)message=payload.error;}}catch{}
+   alert('Agent run failed: '+message);await refresh().catch(()=>{});
+  }
   finally{busy=false;}
  }
  async function agentStatus(id,enabled){
@@ -141,7 +147,8 @@
   const b=e.target.closest('[data-action]');if(!b)return;
   const action=b.dataset.action;
   try{
-   if(action.startsWith('nav:'))setView(action.slice(4));
+   if(action==='refresh')await refresh();
+   else if(action.startsWith('nav:'))setView(action.slice(4));
    else if(action.startsWith('run:'))await runAgent(action.slice(4));
    else if(action.startsWith('pause:'))await agentStatus(action.slice(6),false);
    else if(action.startsWith('resume:'))await agentStatus(action.slice(7),true);
