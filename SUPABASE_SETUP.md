@@ -18,7 +18,7 @@ In Supabase Dashboard → Project Settings → Edge Functions → Secrets, confi
 - `RESEND_FROM_EMAIL`: a sender address on a domain verified in Resend, e.g. `VJ CloudTech <notifications@vjct.co.uk>`.
 - `NOTIFICATION_TO`: optional; defaults to `vjcloudtech@vjct.co.uk`.
 
-Do not put any of these secrets in GitHub or browser JavaScript. Supabase provides `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEYS`, and `SUPABASE_SERVICE_ROLE_KEY` to Edge Functions automatically. The service-role key is used only server-side for the private rate-limit RPC.
+Do not put any of these secrets in GitHub or browser JavaScript. Supabase provides `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEYS`, and `SUPABASE_SECRET_KEYS` to Edge Functions automatically. The secret key is used only server-side for the private rate-limit RPC.
 
 The database migrations create a private RLS-protected rate-limit table and a service-role-only RPC. IP addresses are hashed with a server-side key before storage; old counters are periodically cleaned up. Do not grant access to `anon` or `authenticated`.
 
