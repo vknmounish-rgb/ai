@@ -71,18 +71,14 @@
       // An unverified factor is not eligible for a login challenge.
       // Keep login separate from enrollment: never start or finish setup here.
       const pendingFactor = (await getTotpFactors()).find((item) => item.status === 'unverified');
-      if (pendingFactor) {
-        // The user has authenticated with their password and confirmed that
-        // the old, unverified setup is no longer available. Replace only this
-        // unverified factor; never remove a verified authenticator.
-        const { error: removeError } = await client.auth.mfa.unenroll({ factorId: pendingFactor.id });
-        if (removeError) throw removeError;
-      }
-      if (!factor && (pendingFactor || aal.nextLevel !== 'aal2')) {
+      if (!factor) {
+        // Keep the inaccessible old pending factor intact. Supabase can retain
+        // its friendly name, so give this replacement a unique display name.
+        const friendlyName = 'VJCT authenticator recovery ' + Date.now().toString();
         const { data: setup, error: setupError } = await client.auth.mfa.enroll({
           factorType: 'totp',
           issuer: 'VJ CloudTech',
-          friendlyName: 'VJ CloudTech authenticator'
+          friendlyName
         });
         if (setupError) throw setupError;
         return {
