@@ -86,7 +86,7 @@
     }).join('');
     mount.innerHTML =
       '<section class="cc-workflow-panel" aria-labelledby="ccWorkflowTitle">'+
-        '<div class="cc-workflow-heading"><div><span class="cc-workflow-eyebrow">LIVE SYSTEM MAP</span><h2 id="ccWorkflowTitle">VJCT AI orchestration</h2><p>Coordinator connections and specialist status from the live database.</p></div><div class="cc-workflow-actions"><button type="button" class="cc-button cc-primary" data-action="run-all">Run all 8 agents</button><button type="button" class="cc-workflow-refresh" data-flow-refresh>Refresh status</button></div></div>'+
+        '<div class="cc-workflow-heading"><div><span class="cc-workflow-eyebrow">LIVE SYSTEM MAP</span><h2 id="ccWorkflowTitle">VJCT AI orchestration</h2><p>Coordinator connections and specialist status from the live database.</p></div><div class="cc-workflow-actions"><button type="button" class="cc-button cc-primary" data-action="run-all">Run all 8 agents</button><button type="button" class="cc-workflow-refresh" data-flow-refresh '+(refreshing?'disabled aria-busy="true"':'')+'><span class="cc-mini-spinner" '+(refreshing?'':'hidden')+'></span>'+(refreshing?'Updating…':'Refresh status')+'</button></div></div>'+
         '<div class="cc-workflow-stats"><span><i class="cc-stat-dot is-running"></i><strong>'+active+'</strong> Running</span><span><i class="cc-stat-dot is-complete"></i><strong>'+done+'</strong> Completed</span><span><i class="cc-stat-dot is-failed"></i><strong>'+failed+'</strong> Failed</span><span><i class="cc-stat-dot is-idle"></i><strong>'+rows.length+'</strong> Specialists</span><span class="cc-workflow-live-note">Auto-refresh · 20 seconds</span></div>'+
         '<div class="cc-flow-stage"><div class="cc-flow-grid" aria-hidden="true"></div><svg class="cc-flow-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">'+links+'</svg>'+
           '<div class="cc-flow-online"><strong>'+rows.filter(row=>row.enabled).length+' SPECIALIST AGENTS ENABLED</strong><span>VJCT AI TEAM · LIVE DATABASE STATUS</span></div>'+
@@ -103,16 +103,22 @@
   async function refresh() {
     const db = client();
     if (!db) return;
-    refreshing = true; render();
-    const [{data: agents, error: agentError},{data: executions, error: executionError}] = await Promise.all([
-      db.from('agents').select('agent_id,status,enabled,last_execution_at'),
-      db.from('agent_executions').select('agent_id,status,trigger_type,started_at,completed_at,created_at,items_found,items_verified,error_count,summary').order('created_at',{ascending:false}).limit(100)
-    ]);
-    if (agentError) {refreshing=false;throw agentError;}
-    if (executionError) {refreshing=false;throw executionError;}
-    agentRows = agents || [];
-    executionRows = executions || [];
-    refreshing = false; render();
+    refreshing = true;
+    if (!firstLoad) render();
+    try {
+      const [{data: agents, error: agentError},{data: executions, error: executionError}] = await Promise.all([
+        db.from('agents').select('agent_id,status,enabled,last_execution_at'),
+        db.from('agent_executions').select('agent_id,status,trigger_type,started_at,completed_at,created_at,items_found,items_verified,error_count,summary').order('created_at',{ascending:false}).limit(100)
+      ]);
+      if (agentError) throw agentError;
+      if (executionError) throw executionError;
+      agentRows = agents || [];
+      executionRows = executions || [];
+    } finally {
+      refreshing = false;
+      firstLoad = false;
+      render();
+    }
   }
   mount.addEventListener('click', event => {
     const node = event.target.closest('[data-flow-agent]');
