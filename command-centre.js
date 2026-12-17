@@ -14,13 +14,34 @@
  ];
  const COORD={id:'VJCT-ORCHESTRATOR-001',name:'VJCT AI Coordinator',desc:'Coordinates specialist research and shared business intelligence.'};
  const VIEWS=[
-  ['overview','Executive Overview'],['agents','All AI Agents'],
+  ['overview','Executive Overview'],['agents','All AI Agents'],['tasks','Action Checklist'],
   ['microsoft','Microsoft Projects'],['sap','SAP Projects'],['ai','Enterprise AI Projects'],['sales','Sales Pipeline'],
   ['marketing','Sales and Marketing'],['email','Business Email Intelligence'],['approvals','Approval Centre'],
   ['reports','Reports and Analytics'],['activity','Agent Activity Logs'],['settings','Settings and Integrations']
  ];
  const data={agents:[],executions:[],opportunities:[],approvals:[],leads:[],emails:[],reports:[],logs:[],campaigns:[],notifications:[],integrations:[],jobs:[]};
  let current='overview',busy=false;
+ const TASKS_KEY='vjct-command-centre-checklist-v1';
+ let checklist=(()=>{try{return JSON.parse(localStorage.getItem(TASKS_KEY)||'[]')}catch{return []}})();
+ function saveChecklist(){try{localStorage.setItem(TASKS_KEY,JSON.stringify(checklist));}catch(e){console.warn('Checklist could not be saved locally',e);}}
+ function addChecklistItems(agentId,success){
+  const related=data.opportunities.filter(o=>o.agent_id===agentId);
+  const report=data.reports.find(r=>r.generated_by_agent===agentId);
+  const citations=Array.isArray(report?.content?.citations)?report.content.citations:[];
+  const reportSource=citations.find(c=>/^https:\/\//i.test(String(c.url||c.source_url||'')));
+  const sourceFor=o=>String(o?.source_url||'');
+  const candidates=related.slice(0,3).map(o=>({title:o.title||'Review identified opportunity',url:sourceFor(o),deadline:o.deadline_at||null,foundAt:o.created_at||new Date().toISOString()}));
+  if(candidates.length<3&&reportSource){const u=String(reportSource.url||reportSource.source_url||'');candidates.push({title:'Review source evidence: '+String(reportSource.title||'research source'),url:u,deadline:null,foundAt:report?.generated_at||new Date().toISOString()});}
+  const templates=['Check eligibility, buyer requirements and VJCT fit','Review the tender documents and mandatory submission requirements','Prepare a bid / no-bid recommendation and next steps'];
+  while(candidates.length<3){const base=related[candidates.length%Math.max(related.length,1)];candidates.push({title:templates[candidates.length]+' — '+agentName(agentId),url:sourceFor(base)||String(reportSource?.url||reportSource?.source_url||''),deadline:base?.deadline_at||null,foundAt:report?.generated_at||new Date().toISOString()});}
+  const stamp=new Date().toISOString();
+  checklist=[...candidates.map((c,i)=>({id:stamp+'-'+agentId+'-'+i+'-'+Math.random().toString(36).slice(2,7),agentId,title:c.title,url:c.url,deadline:c.deadline,foundAt:c.foundAt,status:'in_progress',runStatus:success?'completed':'failed'})),...checklist].slice(0,250);
+  saveChecklist();
+ }
+ function renderTasks(){
+  const rows=checklist.map(t=>'<article class="cc-checklist-item '+(t.status==='done'?'is-done':'')+'"><div class="cc-checklist-main"><div class="cc-checklist-title-row"><label class="cc-checklist-check"><input type="checkbox" data-task-done="'+esc(t.id)+'" '+(t.status==='done'?'checked':'')+' aria-label="Mark task done"><span></span></label><strong>'+esc(t.title)+'</strong></div><div class="cc-checklist-meta"><span>Agent: '+esc(agentName(t.agentId))+'</span><span>Deadline: '+(t.deadline?esc(date(t.deadline)):'Not supplied by source')+'</span><span>Found: '+esc(date(t.foundAt))+'</span><span>'+tag(t.status==='done'?'Done':'In progress')+'</span></div>'+(t.url&&/^https:\/\//i.test(t.url)?'<a class="cc-checklist-source" href="'+esc(t.url)+'" target="_blank" rel="noopener noreferrer">Open tender / source ↗</a>':'<span class="cc-checklist-no-source">Tender link not returned by the agent</span>')+'</div><div class="cc-checklist-actions">'+button(t.status==='done'?'Mark in progress':'Done','task-done:'+esc(t.id))+' '+button('Remove','task-remove:'+esc(t.id))+'</div></article>').join('');
+  return heading('Action Checklist','Follow-up work created automatically after each agent run. Changes are saved in this browser.')+'<div class="cc-checklist-summary"><strong>'+checklist.filter(t=>t.status!=='done').length+' in progress</strong><span>'+checklist.filter(t=>t.status==='done').length+' completed · '+checklist.length+' total</span></div>'+(rows?'<div class="cc-checklist-list">'+rows+'</div>':empty('No follow-up tasks yet. Run an agent to create at least three checklist items.'));
+ }
  const runState={active:false,total:0,completed:0,currentId:'',results:[]};
  const $=id=>document.getElementById(id);
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -182,6 +203,7 @@
   const view=VIEWS.find(v=>v[0]===current);let html='';
   if(current==='overview')html=renderOverview();
   else if(current==='agents')html=renderAgents();
+  else if(current==='tasks')html=renderTasks();
   else if(['uk','global','microsoft','sap','ai'].includes(current))html=renderOpportunities(current);
   else if(current==='sales')html=renderSales();
   else if(current==='marketing')html=renderMarketing();
@@ -210,10 +232,10 @@
   if(busy)return;busy=true;runState.active=true;runState.total=1;runState.completed=0;runState.currentId=id;runState.results=[];render();
   try{
    await invokeAgent(id);runState.completed=1;runState.results.push({id,ok:true});
-   await refresh().catch(()=>{});if(current!=='overview')setView('overview');
+   await refresh().catch(()=>{});addChecklistItems(id,true);if(current!=='overview')setView('overview');
   }catch(e){
    runState.completed=1;runState.results.push({id,ok:false,message:e?.message||String(e)});
-   await refresh().catch(()=>{});
+   await refresh().catch(()=>{});addChecklistItems(id,false);
   }finally{
    busy=false;runState.active=false;runState.currentId='';render();
   }
@@ -230,7 +252,7 @@
     runState.results.push({id:agent.id,ok:false,message:e?.message||String(e)});
    }
    runState.completed+=1;render();
-   await refresh().catch(()=>{});
+   await refresh().catch(()=>{});addChecklistItems(agent.id,runState.results[runState.results.length-1].ok);
   }
   runState.active=false;runState.currentId='';busy=false;
   if(current!=='overview')setView('overview');else render();
@@ -254,6 +276,8 @@
    if(action==='refresh')await refresh();
    else if(action==='run-all')await runAllAgents();
    else if(action==='clear-run-status'){runState.results=[];render();}
+   else if(action.startsWith('task-done:')){const id=action.slice(10);checklist=checklist.map(t=>t.id===id?{...t,status:t.status==='done'?'in_progress':'done'}:t);saveChecklist();render();}
+   else if(action.startsWith('task-remove:')){const id=action.slice(12);checklist=checklist.filter(t=>t.id!==id);saveChecklist();render();}
    else if(action.startsWith('nav:'))setView(action.slice(4));
    else if(action.startsWith('run:'))await runAgent(action.slice(4));
    else if(action.startsWith('pause:'))await agentStatus(action.slice(6),false);
@@ -263,6 +287,8 @@
   }catch(err){alert(err.message||String(err));}
  });
  function buildNavigation(){
+  const tabBar=document.querySelector('.cc-tabs');
+  if(tabBar&&!tabBar.querySelector('[data-view="tasks"]')){const taskTab=document.createElement('button');taskTab.type='button';taskTab.className='cc-tab';taskTab.dataset.view='tasks';taskTab.textContent='Action Checklist';tabBar.appendChild(taskTab);}
   document.querySelectorAll('.cc-tab').forEach(button=>button.addEventListener('click',()=>setView(button.dataset.view)));
   const signOut=$('ccSignOut');
   if(signOut)signOut.addEventListener('click',async()=>{await window.VJSecureAuth.signOut();window.location.replace('login.html');});
