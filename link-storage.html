@@ -15,4 +15,4 @@ form.addEventListener('submit',async e=>{e.preventDefault();try{await VJSecureAu
 document.getElementById('cancel').onclick=reset;
 document.getElementById('logout').onclick=async()=>{if(window.VJSecureAuth)await VJSecureAuth.client.auth.signOut();location.href='login.html';};
 })();
-</script></body></html>
+</script><script src="profile-menu.js"></script></body></html>
