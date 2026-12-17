@@ -40,7 +40,9 @@
   }
   function render() {
     const appVisible = document.getElementById('ccApp') && !document.getElementById('ccApp').hidden;
-    if (!appVisible) { mount.hidden = true; return; }
+    const target = document.querySelector('[data-workflow-slot]');
+    if (!appVisible || !target) { mount.hidden = true; return; }
+    if (mount.parentElement !== target) target.appendChild(mount);
     mount.hidden = false;
     const rows = AGENTS.map(agent => {
       const row = agentRows.find(item => item.agent_id === agent.id) || {};
@@ -110,6 +112,7 @@
     requestAnimationFrame(() => { refreshPending = false; if (!document.getElementById('ccApp')?.hidden) render(); });
   });
   observer.observe(document.getElementById('ccApp'), { attributes:true, attributeFilter:['hidden'] });
+  window.addEventListener('cc:view-rendered', () => render());
   async function start() {
     const auth = window.VJSecureAuth;
     if (!auth?.client) return;
