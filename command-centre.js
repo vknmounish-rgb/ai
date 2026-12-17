@@ -3,18 +3,18 @@
  const gate=document.getElementById('ccGate'),gateMessage=document.getElementById('ccGateMessage'),loginLink=document.getElementById('ccLoginLink'),app=document.getElementById('ccApp');
  const client=()=>window.VJSecureAuth?.client;
  const AGENTS=[
-  {id:'VJCT-AGENT-001',key:'uk',name:'UK Government Tender Intelligence',short:'UK Tenders',desc:'UK public procurement notices, eligibility and BID / NO-BID assessment.'},
-  {id:'VJCT-AGENT-002',key:'global',name:'Global Business Opportunities',short:'Global',desc:'International procurement, partnerships and delivery opportunities.'},
-  {id:'VJCT-AGENT-003',key:'microsoft',name:'Microsoft Solutions',short:'Microsoft',desc:'Azure, Microsoft 365, Power Platform, Power BI and licensing.'},
-  {id:'VJCT-AGENT-004',key:'sap',name:'SAP Enterprise Solutions',short:'SAP',desc:'SuccessFactors, payroll, BTP, integration, security and support.'},
-  {id:'VJCT-AGENT-005',key:'ai',name:'Enterprise AI Solutions',short:'Enterprise AI',desc:'AI automation, governance, compliance, security and pilot projects.'},
-  {id:'VJCT-AGENT-006',key:'sales',name:'Sales Development',short:'Sales',desc:'Research target accounts, qualify leads and prepare outreach drafts.'},
-  {id:'VJCT-AGENT-007',key:'marketing',name:'Sales and Marketing',short:'Marketing',desc:'Market research, competitor analysis and content drafts.'},
-  {id:'VJCT-AGENT-008',key:'email',name:'Email and Business Communications',short:'Email',desc:'Authorised mailbox classification and draft replies; mailbox not connected yet.'}
+  {id:'AGENT-001',key:'uk',name:'UK Government Tender Intelligence',short:'UK Tenders',desc:'UK public procurement notices, eligibility and BID / NO-BID assessment.'},
+  {id:'AGENT-002',key:'global',name:'Global Business Opportunities',short:'Global',desc:'International procurement, partnerships and delivery opportunities.'},
+  {id:'AGENT-003',key:'microsoft',name:'Microsoft Solutions',short:'Microsoft',desc:'Azure, Microsoft 365, Power Platform, Power BI and licensing.'},
+  {id:'AGENT-004',key:'sap',name:'SAP Enterprise Solutions',short:'SAP',desc:'SuccessFactors, payroll, BTP, integration, security and support.'},
+  {id:'AGENT-005',key:'ai',name:'Enterprise AI Solutions',short:'Enterprise AI',desc:'AI automation, governance, compliance, security and pilot projects.'},
+  {id:'AGENT-006',key:'sales',name:'Sales Development',short:'Sales',desc:'Research target accounts, qualify leads and prepare outreach drafts.'},
+  {id:'AGENT-007',key:'marketing',name:'Sales and Marketing',short:'Marketing',desc:'Market research, competitor analysis and content drafts.'},
+  {id:'AGENT-008',key:'email',name:'Email and Business Communications',short:'Email',desc:'Authorised mailbox classification and draft replies; mailbox not connected yet.'}
  ];
  const COORD={id:'VJCT-ORCHESTRATOR-001',name:'VJCT AI Coordinator',desc:'Coordinates specialist research and shared business intelligence.'};
  const VIEWS=[
-  ['overview','Executive Overview'],['agents','All AI Agents'],['uk','UK Government Tenders'],['global','Global Opportunities'],
+  ['overview','Executive Overview'],['agents','All AI Agents'],
   ['microsoft','Microsoft Projects'],['sap','SAP Projects'],['ai','Enterprise AI Projects'],['sales','Sales Pipeline'],
   ['marketing','Sales and Marketing'],['email','Business Email Intelligence'],['approvals','Approval Centre'],
   ['reports','Reports and Analytics'],['activity','Agent Activity Logs'],['settings','Settings and Integrations']
@@ -92,7 +92,6 @@
   if(!VIEWS.some(v=>v[0]===view))return;
   current=view;
   document.querySelectorAll('.cc-tab').forEach(b=>b.classList.toggle('active',b.dataset.view===view));
-  $('ccMenuPopover').hidden=true;$('ccMenuButton').setAttribute('aria-expanded','false');
   render();
   window.scrollTo({top:0,behavior:'smooth'});
  }
@@ -124,7 +123,7 @@
    }).join('')+'</div>';
  }
  function renderOpportunities(key){
-  const idMap={uk:'VJCT-AGENT-001',global:'VJCT-AGENT-002',microsoft:'VJCT-AGENT-003',sap:'VJCT-AGENT-004',ai:'VJCT-AGENT-005'};
+  const idMap={uk:'AGENT-001',global:'AGENT-002',microsoft:'AGENT-003',sap:'AGENT-004',ai:'AGENT-005'};
   const rows=data.opportunities.filter(o=>key==='ai'?o.agent_id===idMap[key]||o.category==='ai':o.agent_id===idMap[key]);
   return heading(VIEWS.find(v=>v[0]===key)[1],'Verified source-backed opportunities and their review status.')+
    (rows.length?'<div class="cc-report-list">'+rows.map(o=>'<article class="cc-report"><div><strong>'+esc(o.title)+'</strong><small>'+esc(o.buyer_or_customer||'Buyer not recorded')+' · '+esc(o.country||'Country unknown')+' · '+tag(o.verification_status)+'</small><small>Deadline: '+date(o.deadline_at)+' · Score: '+esc(o.suitability_score??'Not assessed')+'</small>'+(o.source_url?'<a href="'+esc(o.source_url)+'" target="_blank" rel="noopener noreferrer">Open source notice</a>':'')+'<p>'+esc(o.description||'No description recorded.')+'</p></div></article>').join('')+'</div>':empty('No records for this specialist yet. Run the agent to research current sources; new findings remain unverified until reviewed.'))+
@@ -252,13 +251,9 @@
   }catch(err){alert(err.message||String(err));}
  });
  function buildNavigation(){
-  const holder=$('ccMenuPopover');
-  holder.querySelectorAll('[data-view]').forEach(x=>x.remove());
-  const back=holder.querySelector('a');
-  VIEWS.filter(([id])=>!['uk','global'].includes(id)).slice(1).forEach(([id,label])=>{const b=document.createElement('button');b.type='button';b.dataset.view=id;b.textContent=label;b.addEventListener('click',()=>setView(id));holder.insertBefore(b,back);});
-  document.querySelectorAll('.cc-tab').forEach(b=>b.addEventListener('click',()=>setView(b.dataset.view)));
-  $('ccMenuButton').addEventListener('click',()=>{const open=holder.hidden;holder.hidden=!open;$('ccMenuButton').setAttribute('aria-expanded',String(open));});
-  $('ccSignOut').addEventListener('click',async()=>{await window.VJSecureAuth.signOut();window.location.replace('login.html');});
+  document.querySelectorAll('.cc-tab').forEach(button=>button.addEventListener('click',()=>setView(button.dataset.view)));
+  const signOut=$('ccSignOut');
+  if(signOut)signOut.addEventListener('click',async()=>{await window.VJSecureAuth.signOut();window.location.replace('login.html');});
  }
  async function verify(){
   if(!client()){deny('Secure sign-in is unavailable. Please try again later.',true);return;}
