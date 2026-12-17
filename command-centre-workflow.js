@@ -125,5 +125,8 @@
       .subscribe();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded',start,{once:true}); else start();
-  window.addEventListener('beforeunload',()=>{ if(channel) client()?.removeChannel(channel); });
+  const pollHandle = window.setInterval(() => {
+    if (!document.hidden && !document.getElementById('ccApp')?.hidden) refresh().catch(() => {});
+  }, 20000);
+  window.addEventListener('beforeunload',()=>{ window.clearInterval(pollHandle); if(channel) client()?.removeChannel(channel); });
 })();
