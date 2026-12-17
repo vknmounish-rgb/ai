@@ -371,3 +371,26 @@ body{letter-spacing:-.01em}
 @media(max-width:900px){.capability-grid{grid-template-columns:repeat(2,1fr)}.industry-grid,.sector-grid{grid-template-columns:repeat(2,1fr)}.hero-visual{height:350px}.section-heading{align-items:start;flex-direction:column}.section-heading>p{max-width:650px}.page-hero-grid{grid-template-columns:1fr .8fr;gap:25px}.values-grid{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:640px){.enterprise-hero{padding:70px 0}.hero-visual{height:300px;margin-top:12px}.orbit-one{width:260px;height:210px}.orbit-two{width:210px;height:280px}.visual-core{width:140px;height:140px}.core-mark{font-size:2.5rem}.float-top{right:0;top:15px}.float-bottom{left:0;bottom:10px}.float-card{padding:11px 12px}.float-card strong{font-size:.72rem}.ribbon-inner{padding:18px 0;justify-content:center}.ribbon-inner i{display:none}.capability-grid,.industry-grid,.process-grid,.service-detail-grid,.sector-grid,.engagement-grid,.split-story,.insight-band,.page-hero-grid{grid-template-columns:1fr}.capability-card{min-height:220px}.process-grid{border-top:0;gap:10px}.process-grid article{border-top:1px solid #cfdeed;padding:18px 0 0}.process-grid h3{margin-top:12px}.page-hero{padding:64px 0}.page-hero-panel{padding:24px}.page-hero-panel strong{font-size:1.3rem}.split-story{gap:20px}.values-grid{grid-template-columns:1fr 1fr}.final-cta{align-items:flex-start;flex-direction:column}.final-cta .btn{white-space:normal}}
 @media(prefers-reduced-motion:reduce){.capability-card,.industry-tile,.nav-links a:after{transition:none}}
+
+
+/* Data-led enterprise homepage additions — preserve existing VJCT blue palette */
+.home-at-a-glance{padding:46px 0 50px;background:linear-gradient(120deg,#eef5fc 0%,#f8fbff 55%,#eaf3fc 100%);border-bottom:1px solid #dce8f5}
+.glance-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:30px;margin-bottom:22px}
+.glance-heading h2{max-width:690px;margin:8px 0 0;color:#15395f;font-size:clamp(1.5rem,3vw,2.25rem);letter-spacing:-.035em;line-height:1.15}
+.glance-heading>p{max-width:380px;margin:0;color:#627991;font-size:.9rem;line-height:1.7}
+.glance-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.glance-metrics>a{display:flex;flex-direction:column;min-height:142px;padding:20px;border:1px solid #d9e6f3;border-radius:15px;background:#fff;box-shadow:0 8px 24px #153d6410;text-decoration:none;transition:transform .2s ease,box-shadow .2s ease}
+.glance-metrics>a:hover{transform:translateY(-4px);box-shadow:0 14px 30px #153d6418}
+.glance-metrics strong{color:#145da8;font-size:2rem;letter-spacing:-.05em}
+.glance-metrics span{margin-top:7px;color:#193c60;font-weight:800;font-size:.88rem}
+.glance-metrics small{margin-top:5px;color:#71859a;font-size:.72rem;line-height:1.5}
+.home-capability-map{background:#fff}
+.capability-matrix{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.capability-matrix>a{display:grid;grid-template-columns:38px 1fr auto;align-items:start;gap:14px;padding:22px;border:1px solid #dfe9f3;border-radius:14px;background:linear-gradient(140deg,#fff,#f7faff);text-decoration:none;transition:border-color .18s ease,transform .18s ease}
+.capability-matrix>a:hover{border-color:#8fb3d8;transform:translateY(-2px)}
+.capability-matrix>a>span{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:#e9f2fc;color:#1b65aa;font-size:.7rem;font-weight:850}
+.capability-matrix strong{color:#173b61;font-size:1rem}
+.capability-matrix p{margin:7px 0 0;color:#6a7e93;font-size:.82rem;line-height:1.65}
+.capability-matrix>a>b{align-self:center;color:#1765ad;font-size:.7rem;white-space:nowrap}
+@media(max-width:850px){.glance-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.glance-heading{align-items:flex-start;flex-direction:column}.capability-matrix>a{grid-template-columns:34px 1fr}.capability-matrix>a>b{grid-column:2}}
+@media(max-width:580px){.home-at-a-glance{padding:34px 0}.glance-metrics{gap:8px}.glance-metrics>a{min-height:128px;padding:15px}.glance-metrics strong{font-size:1.65rem}.capability-matrix{grid-template-columns:1fr}.capability-matrix>a{padding:17px}}
