@@ -18,7 +18,7 @@
   let agentRows = [];
   let executionRows = [];
   let channel = null;
-  let refreshPending = false;
+  let refreshPending = false;\n  let refreshing = false;
   const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
   const statusLabel = value => String(value || 'not reported').replaceAll('_',' ');
   const statusClass = value => {
@@ -103,15 +103,16 @@
   async function refresh() {
     const db = client();
     if (!db) return;
+    refreshing = true; render();
     const [{data: agents, error: agentError},{data: executions, error: executionError}] = await Promise.all([
       db.from('agents').select('agent_id,status,enabled,last_execution_at'),
       db.from('agent_executions').select('agent_id,status,trigger_type,started_at,completed_at,created_at,items_found,items_verified,error_count,summary').order('created_at',{ascending:false}).limit(100)
     ]);
-    if (agentError) throw agentError;
-    if (executionError) throw executionError;
+    if (agentError) {refreshing=false;throw agentError;}
+    if (executionError) {refreshing=false;throw executionError;}
     agentRows = agents || [];
     executionRows = executions || [];
-    render();
+    refreshing = false; render();
   }
   mount.addEventListener('click', event => {
     const node = event.target.closest('[data-flow-agent]');
