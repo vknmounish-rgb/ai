@@ -57,12 +57,12 @@ function collectUrls(value: string, provider: string): Array<{url:string;title:s
 }
 
 function enrichCitations(text: string, citations: Array<{url:string;title:string}>): Array<{url:string;title:string;description?:string;action_taken?:string}> {
-  const lines = text.split(/\\r?\\n/);
+  const lines = text.split(/\r?\n/);
   return citations.map(citation => {
     const line = lines.find(item => item.includes(citation.url));
     if (!line) return citation;
-    const evidence = line.match(/(?:Evidence|What it supports|Source information)\\s*:\\s*(.*?)(?=\\s*(?:—|–|\\|)\\s*(?:How used|Use|How the agent used it)\\s*:|$)/i)?.[1]?.trim();
-    const action = line.match(/(?:How used|Use|How the agent used it)\\s*:\\s*(.*)$/i)?.[1]?.trim();
+    const evidence = line.match(/(?:Evidence|What it supports|Source information)\s*:\s*(.*?)(?=\s*(?:—|–|\\|)\s*(?:How used|Use|How the agent used it)\s*:|$)/i)?.[1]?.trim();
+    const action = line.match(/(?:How used|Use|How the agent used it)\s*:\s*(.*)$/i)?.[1]?.trim();
     return { ...citation, ...(evidence ? { description:evidence } : {}), ...(action ? { action_taken:action } : {}) };
   });
 }
