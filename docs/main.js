@@ -26,17 +26,6 @@ function loadScript(src) {
 // Supabase Auth handles account credentials and browser sessions.
 async function ensureAuth() { return true; }
 
-/** Ask for login only when the user tries an interactive action. */
-async function requireLoginForAction() {
-  await ensureAuth();
-  if (!window.VJAuth) return true;
-  return window.VJAuth.requireAuth();
-}
-
-function pingZapierWebhook() {
-  // No third-party webhook is called from the public browser.
-}
-
 async function fetchWithTimeout(url, options, timeoutMs = 15000) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -45,35 +34,6 @@ async function fetchWithTimeout(url, options, timeoutMs = 15000) {
   } finally {
     clearTimeout(timer);
   }
-}
-
-async function sendNotification(eventType, payload = {}) {
-  // External tracking notifications are disabled; do not forward visitor messages or contact data to a public webhook.
-  return;
-  const body = {
-    eventType,
-    page: location.pathname,
-    timestamp: new Date().toISOString(),
-    user: (window.VJAuth && window.VJAuth.currentUser && window.VJAuth.currentUser()) || '',
-    ...payload
-  };
-
-  try {
-    await fetch(SITE_CONFIG.notifyWebhook, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body)
-    });
-  } catch (_) {
-    // silent fail for static hosting
-  }
-}
-
-function initSiteTracking() {
-  sendNotification('visitor_open', {
-    userAgent: navigator.userAgent,
-    referrer: document.referrer || 'direct'
-  });
 }
 
 function appendMessage(text, role, bodyEl) {
@@ -173,8 +133,10 @@ function initChatWidget() {
 
   if (toggleBtn) {
     toggleBtn.addEventListener('click', () => {
-      windowEl.classList.toggle('vj-hidden');
-      if (!windowEl.classList.contains('vj-hidden')) inputEl.focus();
+      const isOpening = windowEl.classList.contains('vj-hidden');
+      windowEl.classList.toggle('vj-hidden', !isOpening);
+      toggleBtn.setAttribute('aria-expanded', String(isOpening));
+      if (isOpening) inputEl.focus();
     });
   } else {
     windowEl.classList.remove('vj-hidden');
@@ -192,7 +154,6 @@ function whatsappLink(prefill) {
 
 document.addEventListener('DOMContentLoaded', async () => {
   await ensureAuth();
-  initSiteTracking();
   initChatWidget();
   const navLinks = document.querySelector('.nav-links');
   if (navLinks && !navLinks.querySelector('[data-secure-login]')) {
