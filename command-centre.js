@@ -35,19 +35,40 @@
    .replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*(.+?)\*/g,'<em>$1</em>');
  }
  function formatMarkdown(source){
-  const lines=esc(source||'').replace(/\r/g,'').split('\n');let out='',paragraph=[],list=false;
+  const lines=esc(source||'').replace(/\r/g,'').split('\n');
+  let out='',paragraph=[],listType='',codeLines=[],inCode=false;
   const flush=()=>{if(paragraph.length){out+='<p>'+inlineMarkdown(paragraph.join(' '))+'</p>';paragraph=[];}};
-  const closeList=()=>{if(list){out+='</ul>';list=false;}};
-  for(const line of lines){
-   const t=line.trim();
+  const closeList=()=>{if(listType){out+='</'+listType+'>';listType='';}};
+  const cells=line=>line.trim().replace(/^\|/,'').replace(/\|$/,'').split('|').map(cell=>cell.trim());
+  for(let i=0;i<lines.length;i++){
+   const t=lines[i].trim();
+   if(t.startsWith(String.fromCharCode(96).repeat(3))){
+    flush();closeList();
+    if(inCode){out+='<pre><code>'+codeLines.join('\n')+'</code></pre>';codeLines=[];inCode=false;}
+    else inCode=true;
+    continue;
+   }
+   if(inCode){codeLines.push(lines[i]);continue;}
    if(!t){flush();closeList();continue;}
+   if(t.includes('|')&&i+1<lines.length&&/^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$/.test(lines[i+1])){
+    flush();closeList();
+    const headers=cells(t),rows=[];
+    i+=2;
+    while(i<lines.length&&lines[i].trim().includes('|')&&lines[i].trim()){rows.push(cells(lines[i]));i++;}
+    i--;
+    out+='<div class="cc-markdown-table-wrap"><table><thead><tr>'+headers.map(cell=>'<th>'+inlineMarkdown(cell)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+headers.map((_,index)=>'<td>'+inlineMarkdown(row[index]||'')+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+    continue;
+   }
    if(/^#{1,4}\s/.test(t)){flush();closeList();const level=Math.min(4,(t.match(/^#+/)||[''])[0].length);out+='<h'+level+'>'+inlineMarkdown(t.replace(/^#{1,4}\s*/,''))+'</h'+level+'>';continue;}
-   if(/^[-*•]\s/.test(t)){flush();if(!list){out+='<ul>';list=true;}out+='<li>'+inlineMarkdown(t.replace(/^[-*•]\s*/,''))+'</li>';continue;}
-   if(/^\d+[.)]\s/.test(t)){flush();if(!list){out+='<ul>';list=true;}out+='<li>'+inlineMarkdown(t.replace(/^\d+[.)]\s*/,''))+'</li>';continue;}
+   if(/^&gt;\s?/.test(t)){flush();closeList();out+='<blockquote><p>'+inlineMarkdown(t.replace(/^&gt;\s?/,''))+'</p></blockquote>';continue;}
+   const ordered=/^\d+[.)]\s/.test(t),bullet=/^[-*•]\s/.test(t);
+   if(ordered||bullet){flush();const nextType=ordered?'ol':'ul';if(listType!==nextType){closeList();out+='<'+nextType+'>';listType=nextType;}out+='<li>'+inlineMarkdown(t.replace(ordered?/^\d+[.)]\s*/:/^[-*•]\s*/,''))+'</li>';continue;}
    if(/^---+$/.test(t)){flush();closeList();out+='<hr>';continue;}
    closeList();paragraph.push(t);
   }
-  flush();closeList();return out||'<p>No report content was saved.</p>';
+  if(inCode)out+='<pre><code>'+codeLines.join('\n')+'</code></pre>';
+  flush();closeList();
+  return out||'<p>No report content was saved.</p>';
  }
  function plainSummary(source,max=260){
   return String(source||'').replace(/^#{1,6}\s*/gm,'').replace(/\*\*/g,'').replace(/\[([^\]]+)\]\([^)]+\)/g,'$1').replace(/\s+/g,' ').trim().slice(0,max);
