@@ -176,3 +176,21 @@
 @media(max-width:640px){.cc-site-header{margin:0 -14px 16px;padding:0 14px}.cc-site-header .nav-wrap{padding:10px 0}.cc-site-header .nav-links a{font-size:.75rem;padding:7px 8px}.cc-shell{padding-left:14px;padding-right:14px}}
 @media(prefers-reduced-motion:reduce){.cc-hero:before{animation:none}}
 .cc-signout{border:1px solid rgba(255,255,255,.28)!important;background:rgba(255,255,255,.12)!important;color:#fff!important;border-radius:11px!important;padding:9px 13px!important;font-weight:750!important;cursor:pointer;backdrop-filter:blur(10px)}.cc-signout:hover{background:rgba(255,255,255,.2)!important;transform:translateY(-2px)}
+
+/* Command Centre visual quality pass: restrained enterprise application styling. */
+.cc-body{background:#f4f7fb;color:#182b40;font-family:Inter,ui-sans-serif,system-ui,sans-serif;line-height:1.55}
+.cc-shell{width:min(100%,1180px);padding:22px 28px 32px}
+.cc-site-header{background:rgba(255,255,255,.96);backdrop-filter:blur(12px);box-shadow:0 2px 12px rgba(18,45,75,.04);border-color:#e4ebf2}
+.cc-hero{background:linear-gradient(115deg,#102c4a,#17446f);border:1px solid rgba(255,255,255,.12);border-radius:16px;box-shadow:0 12px 28px rgba(12,39,67,.12)}
+.cc-hero:before{display:none}
+.cc-hero h1{font-size:clamp(1.8rem,3.2vw,2.8rem);letter-spacing:-.035em}
+.cc-tabs{gap:5px;border-bottom:1px solid #dfe7ef}
+.cc-tab{border-radius:8px!important;font-weight:600}
+.cc-tab:hover{transform:none;box-shadow:none;background:#eef4fa}
+.cc-panel,.cc-kpi,.cc-agent-card,.cc-workflow-panel{border:1px solid #e0e8f0!important;border-radius:13px!important;background:#fff!important;box-shadow:0 3px 12px rgba(20,48,78,.035)!important}
+.cc-kpi:hover,.cc-agent-card:hover{transform:translateY(-2px);box-shadow:0 9px 22px rgba(20,48,78,.075)!important;border-color:#cad9e8!important}
+.cc-button,.cc-action{border-radius:8px!important;box-shadow:none!important}
+.cc-button:hover,.cc-action:hover{transform:translateY(-1px);box-shadow:0 5px 12px rgba(20,75,130,.1)!important}
+.cc-site-header .nav-links a{font-weight:560}
+.cc-footer{border-top:1px solid #e0e8f0;color:#78899b}
+@media(max-width:640px){.cc-shell{padding:14px 14px 24px}.cc-hero{border-radius:12px}}
