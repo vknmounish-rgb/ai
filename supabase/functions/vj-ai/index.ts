@@ -88,7 +88,7 @@ async function callGemini(messages: ChatMessage[], apiKey: string) {
   const upstream = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-    signal: AbortSignal.timeout(20000),
+    signal: AbortSignal.timeout(8500),
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
       contents,
@@ -114,7 +114,7 @@ async function callOpenAI(messages: ChatMessage[], apiKey: string) {
   const upstream = await fetch("https://api.openai.com/v1/chat/completions", {
     method: "POST",
     headers: { "Content-Type": "application/json", "Authorization": `Bearer ${apiKey}` },
-    signal: AbortSignal.timeout(20000),
+    signal: AbortSignal.timeout(8500),
     body: JSON.stringify({
       model,
       temperature: 0.4,
@@ -185,6 +185,7 @@ Deno.serve(async (req: Request) => {
       try {
         result = await callGemini(safeMessages, geminiKey);
       } catch (geminiError) {
+        console.warn("VJ AI Gemini request failed; trying OpenAI fallback:", String(geminiError).slice(0, 180));
         if (!openAIKey) throw geminiError;
         result = await callOpenAI(safeMessages, openAIKey);
       }
@@ -192,7 +193,8 @@ Deno.serve(async (req: Request) => {
       result = await callOpenAI(safeMessages, openAIKey);
     }
     return response({ reply: result.reply, provider: result.provider, model: result.model }, 200, origin);
-  } catch {
+  } catch (providerError) {
+    console.error("VJ AI providers failed:", String(providerError).slice(0, 240));
     return response({ error: "The AI assistant is temporarily unavailable. Please try again or email vjcloudtech@vjct.co.uk." }, 502, origin);
   }
 });
