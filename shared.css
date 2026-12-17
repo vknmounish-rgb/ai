@@ -394,3 +394,17 @@ body{letter-spacing:-.01em}
 .capability-matrix>a>b{align-self:center;color:#1765ad;font-size:.7rem;white-space:nowrap}
 @media(max-width:850px){.glance-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.glance-heading{align-items:flex-start;flex-direction:column}.capability-matrix>a{grid-template-columns:34px 1fr}.capability-matrix>a>b{grid-column:2}}
 @media(max-width:580px){.home-at-a-glance{padding:34px 0}.glance-metrics{gap:8px}.glance-metrics>a{min-height:128px;padding:15px}.glance-metrics strong{font-size:1.65rem}.capability-matrix{grid-template-columns:1fr}.capability-matrix>a{padding:17px}}
+
+
+/* Distinct photographic hero panels for Services and Industries */
+.page-hero-panel--image{position:relative;min-height:360px;padding:0;overflow:hidden;border:1px solid rgba(255,255,255,.28);background:#082c55;box-shadow:0 28px 70px rgba(0,12,32,.28)}
+.page-hero-panel--image:before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(180deg,rgba(4,22,48,.08) 0%,rgba(4,22,48,.2) 34%,rgba(3,20,44,.92) 100%)}
+.page-hero-panel--image img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;transform:scale(1.015);transition:transform .8s cubic-bezier(.2,.7,.2,1)}
+.page-hero-panel--image:hover img{transform:scale(1.07)}
+.hero-image-overlay{position:absolute;z-index:2;left:26px;right:26px;bottom:54px}
+.hero-image-overlay span,.hero-image-overlay small{display:block;color:#b9ddff;font-size:.62rem;font-weight:850;letter-spacing:.16em}
+.hero-image-overlay strong{display:block;margin:13px 0 12px;color:#fff;font-size:clamp(1.35rem,2.2vw,2rem);line-height:1.18;letter-spacing:-.035em}
+.hero-image-overlay small{color:#d1e6fb;font-size:.58rem}
+.hero-image-caption{position:absolute;z-index:2;left:26px;right:26px;bottom:18px;padding-top:11px;border-top:1px solid rgba(255,255,255,.3);color:#e2f1ff;font-size:.58rem;font-weight:800;letter-spacing:.12em}
+@media(max-width:640px){.page-hero-panel--image{min-height:290px}.hero-image-overlay{left:20px;right:20px;bottom:50px}.hero-image-caption{left:20px;right:20px}.page-hero-panel--image:hover img{transform:none}}
+@media(prefers-reduced-motion:reduce){.page-hero-panel--image img{transition:none}}
