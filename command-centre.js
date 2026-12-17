@@ -99,19 +99,32 @@
  function kpi(label,value,note){return '<article class="cc-kpi"><span>'+esc(label)+'</span><strong>'+esc(value)+'</strong><small>'+esc(note)+'</small></article>';}
  function renderOverview(){
   const specialists=data.agents.filter(a=>AGENTS.some(agent=>agent.id===a.agent_id));
-  const configured=specialists.filter(a=>a.enabled).length, running=specialists.filter(a=>a.status==='running').length, paused=specialists.filter(a=>a.status==='paused'||!a.enabled).length, failed=specialists.filter(a=>a.status==='failed').length;
-  const verified=data.opportunities.filter(o=>o.verification_status==='verified').length, high=data.opportunities.filter(o=>o.verification_status==='verified'&&Number(o.suitability_score)>=75).length;
-  const pending=data.approvals.filter(a=>a.status==='pending').length, upcoming=data.opportunities.filter(o=>o.deadline_at&&new Date(o.deadline_at)>new Date()).sort((a,b)=>new Date(a.deadline_at)-new Date(b.deadline_at)).slice(0,5);
-  const latestByAgent=new Map();
-  data.reports.filter(r=>r.report_type==='agent_research'&&r.generated_by_agent).forEach(r=>{if(!latestByAgent.has(r.generated_by_agent))latestByAgent.set(r.generated_by_agent,r);});
-  const dailyRows=AGENTS.map(a=>({agent:a,report:latestByAgent.get(a.id)}));
-  return heading('Executive Overview','Operational figures from the live VJCT database. No demo activity is included.')+
-   '<div class="cc-workflow-slot" data-workflow-slot></div>'+
-   '<div class="cc-kpis">'+kpi('Enabled specialists',configured,'Of '+specialists.length+' specialist records')+kpi('Running agents',running,'Currently executing')+kpi('Paused / disabled',paused,'Not scheduled to run')+kpi('Failed agents',failed,'Require attention')+
-   kpi('Verified opportunities',verified,'Source-verified records only')+kpi('High-priority opportunities',high,'Verified score ≥ 75')+kpi('Pending approvals',pending,'Director review required')+kpi('Active sales leads',data.leads.filter(x=>!['won','lost','closed'].includes(x.pipeline_stage)).length,'Open pipeline records')+'</div>'+
-   '<div class="cc-grid-two"><article class="cc-panel"><div class="cc-panel-heading"><div><h3>Upcoming deadlines</h3><p>From stored opportunity records</p></div></div>'+(upcoming.length?upcoming.map(o=>'<div class="cc-report"><div><strong>'+esc(o.title)+'</strong><small>'+esc(o.buyer_or_customer||'Buyer not recorded')+'</small></div><em>'+date(o.deadline_at)+'</em></div>').join(''):empty('No opportunity deadlines are recorded.'))+'</article>'+
-   '<article class="cc-panel"><div class="cc-panel-heading"><div><h3>Latest execution</h3><p>Actual agent execution history</p></div></div>'+(data.executions[0]?'<strong>'+esc(data.executions[0].agent_id)+'</strong><p>'+esc(data.executions[0].status)+' · '+date(data.executions[0].created_at)+'</p><p>'+esc(data.executions[0].summary||'No execution summary yet.')+'</p>':empty('No agent executions have been recorded.'))+'</article></div>'+
-   '<article class="cc-panel cc-daily-updates" style="margin-top:13px"><div class="cc-panel-heading"><div><h3>Daily Agent Updates</h3><p>Automated daily runs · manual runs are separate</p></div><div class="cc-panel-actions">'+runAllButton()+button('Refresh','refresh')+'</div></div><div class="cc-daily-list">'+dailyRows.map(({agent,report})=>'<div class="cc-daily-row"><div class="cc-daily-agent"><strong>'+esc(agent.name)+'</strong><small>'+(report?'Updated '+date(report.generated_at):'Awaiting first scheduled report')+'</small></div><div class="cc-daily-summary">'+(report?esc(plainSummary(report.content?.markdown||'Report saved.',320)):'No report yet')+'</div><div class="cc-daily-actions">'+(report?tag('Updated'):tag('Pending'))+button('Run now','run:'+agent.id)+'</div></div>').join('')+'</div></article>';
+  const configured=specialists.filter(a=>a.enabled).length;
+  const running=specialists.filter(a=>a.status==='running').length;
+  const paused=specialists.filter(a=>a.status==='paused'||!a.enabled).length;
+  const failed=specialists.filter(a=>a.status==='failed').length;
+  const verified=data.opportunities.filter(o=>o.verification_status==='verified').length;
+  const high=data.opportunities.filter(o=>o.verification_status==='verified'&&Number(o.suitability_score)>=75).length;
+  const pending=data.approvals.filter(a=>a.status==='pending').length;
+  const activeLeads=data.leads.filter(x=>!['won','lost','closed'].includes(x.pipeline_stage)).length;
+  return heading('Executive Overview','A clear view of VJCT operations, agent health and business activity.')+
+   '<div class="cc-overview-intro"><div><span class="cc-section-kicker">MANAGEMENT SNAPSHOT</span><h3>Good to see you.</h3><p>Monitor delivery, review research and move directly to the work that needs attention.</p></div><div class="cc-overview-live"><span class="cc-live-dot"></span>Connected to live data</div></div>'+
+   '<div class="cc-kpi-section"><div class="cc-section-heading"><div><h3>Operational performance</h3><p>Latest figures from the VJCT workspace</p></div><span class="cc-section-note">LIVE DATABASE</span></div>'+
+   '<div class="cc-kpis">'+
+   kpi('Enabled specialists',configured,'Of '+specialists.length+' specialist records')+
+   kpi('Running agents',running,'Currently executing')+
+   kpi('Paused / disabled',paused,'Not scheduled to run')+
+   kpi('Failed agents',failed,'Require attention')+
+   kpi('Verified opportunities',verified,'Source-verified records only')+
+   kpi('High-priority opportunities',high,'Verified score ≥ 75')+
+   kpi('Pending approvals',pending,'Director review required')+
+   kpi('Active sales leads',activeLeads,'Open pipeline records')+
+   '</div></div>'+
+   '<div class="cc-section-heading cc-shortcut-heading"><div><h3>Workspace shortcuts</h3><p>Continue directly to the key areas of your Command Centre.</p></div></div>'+
+   '<div class="cc-shortcut-grid">'+
+   '<button type="button" class="cc-shortcut-card" data-action="nav:agents"><span class="cc-shortcut-icon">01</span><span class="cc-shortcut-copy"><strong>AI agent operations</strong><small>Run specialists, manage availability and monitor execution.</small></span><span class="cc-shortcut-arrow" aria-hidden="true">→</span></button>'+
+   '<button type="button" class="cc-shortcut-card" data-action="nav:reports"><span class="cc-shortcut-icon">02</span><span class="cc-shortcut-copy"><strong>Research and reports</strong><small>Review findings, source links and completed research.</small></span><span class="cc-shortcut-arrow" aria-hidden="true">→</span></button>'+
+   '</div>';
  }
  function renderAgents(){
   const list=[...data.agents].sort((a,b)=>a.agent_id.localeCompare(b.agent_id));
@@ -197,7 +210,7 @@
   if(busy)return;busy=true;runState.active=true;runState.total=1;runState.completed=0;runState.currentId=id;runState.results=[];render();
   try{
    await invokeAgent(id);runState.completed=1;runState.results.push({id,ok:true});
-   await refresh().catch(()=>{});if(current!=='reports')setView('reports');
+   await refresh().catch(()=>{});if(current!=='overview')setView('overview');
   }catch(e){
    runState.completed=1;runState.results.push({id,ok:false,message:e?.message||String(e)});
    await refresh().catch(()=>{});
@@ -220,7 +233,7 @@
    await refresh().catch(()=>{});
   }
   runState.active=false;runState.currentId='';busy=false;
-  if(current!=='reports')setView('reports');else render();
+  if(current!=='overview')setView('overview');else render();
  }
  async function agentStatus(id,enabled){
   const status=enabled?'configured':'paused';
