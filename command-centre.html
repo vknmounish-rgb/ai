@@ -8,7 +8,7 @@
 <title>Enterprise AI Command Centre | VJ CloudTech</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="shared.css"><link rel="stylesheet" href="command-centre.css">
+<link rel="stylesheet" href="shared.css"><link rel="stylesheet" href="command-centre.css"><link rel="stylesheet" href="command-centre-workflow.css">
 </head>
 <body class="cc-body">
 <div id="ccGate" class="cc-gate" role="status" aria-live="polite">
@@ -47,6 +47,7 @@
 
   <div class="cc-demo-notice"><span class="cc-info">i</span><p><strong>Live backend connected.</strong> Live database connected. Manual runs are separate from the daily automatic schedule. Use Run all agents to start a complete research cycle; mailbox access remains disabled.</p></div>
 
+  <div id="ccWorkflowMount" hidden></div>
   <main id="ccViews" class="cc-content"></main>
   <footer class="cc-footer"><span>VJ CLOUDTECH LTD · PRIVATE ADMIN WORKSPACE</span><span>Director approval required for external actions</span></footer>
  </div>
@@ -61,5 +62,5 @@
 </dialog>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script>
-<script src="supabase-config.js"></script><script src="supabase-auth.js"></script><script src="command-centre.js"></script>
+<script src="supabase-config.js"></script><script src="supabase-auth.js"></script><script src="command-centre.js"></script><script src="command-centre-workflow.js"></script>
 </body></html>
