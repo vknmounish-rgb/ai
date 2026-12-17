@@ -181,7 +181,6 @@
   $('ccViews').replaceChildren();
   const section=document.createElement('section');section.className='cc-view';section.dataset.view=current;section.innerHTML=html;$('ccViews').appendChild(section);
   window.dispatchEvent(new CustomEvent('cc:view-rendered',{detail:{view:current}}));
-  document.querySelectorAll('.cc-menu-popover [data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===current));
  }
  async function invokeAgent(id){
   const {data:r,error}=await client().functions.invoke('vjct-agent-runner',{body:{action:'run',agent_id:id}});
