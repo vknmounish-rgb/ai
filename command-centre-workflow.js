@@ -45,11 +45,16 @@
     const rows = AGENTS.map(agent => {
       const row = agentRows.find(item => item.agent_id === agent.id) || {};
       const run = latestExecution(agent.id);
-      return { ...agent, status: row.status || (row.enabled === false ? 'paused' : 'not reported'), enabled: row.enabled !== false, lastRun: row.last_execution_at || run?.created_at || null, lastResult: run?.status || 'No execution recorded' };
+      const dbStatus = String(row.status || '').toLowerCase();
+      const executionStatus = String(run?.status || '').toLowerCase();
+      const liveStatus = ['running','processing'].includes(dbStatus) ? dbStatus : (['running','processing'].includes(executionStatus) ? executionStatus : (['completed','success','failed','error'].includes(executionStatus) ? executionStatus : (row.enabled === false ? 'paused' : (dbStatus || 'not reported'))));
+      return { ...agent, status: liveStatus, enabled: row.enabled !== false, lastRun: row.last_execution_at || run?.completed_at || run?.created_at || null, lastResult: run?.status || 'No execution recorded' };
     });
     const active = rows.filter(row => String(row.status).toLowerCase() === 'running').length;
     const done = rows.filter(row => ['completed','success'].includes(String(row.status).toLowerCase())).length;
     const failed = rows.filter(row => ['failed','error'].includes(String(row.status).toLowerCase())).length;
+    const coordinatorRun = latestExecution('VJCT-ORCHESTRATOR-001');
+    const coordinatorStatus = coordinatorRun?.status || 'not reported';
     const points = positions();
     const selectedAgent = rows.find(row => row.id === selected) || rows[0];
     const coord = {x:50,y:7};
@@ -69,13 +74,13 @@
     }).join('');
     mount.innerHTML =
       '<section class="cc-workflow-panel" aria-labelledby="ccWorkflowTitle">'+
-        '<div class="cc-workflow-heading"><div><span class="cc-workflow-eyebrow">LIVE SYSTEM MAP</span><h2 id="ccWorkflowTitle">VJCT AI orchestration</h2><p>Coordinator connections and specialist status from the live database.</p></div><button type="button" class="cc-workflow-refresh" data-flow-refresh>Refresh status</button></div>'+
+        '<div class="cc-workflow-heading"><div><span class="cc-workflow-eyebrow">LIVE SYSTEM MAP</span><h2 id="ccWorkflowTitle">VJCT AI orchestration</h2><p>Coordinator connections and specialist status from the live database.</p></div><div class="cc-workflow-actions"><button type="button" class="cc-button cc-primary" data-action="run-all">Run all 8 agents</button><button type="button" class="cc-workflow-refresh" data-flow-refresh>Refresh status</button></div></div>'+
         '<div class="cc-workflow-stats"><span><i class="cc-stat-dot is-running"></i><strong>'+active+'</strong> Running</span><span><i class="cc-stat-dot is-complete"></i><strong>'+done+'</strong> Completed</span><span><i class="cc-stat-dot is-failed"></i><strong>'+failed+'</strong> Failed</span><span><i class="cc-stat-dot is-idle"></i><strong>'+rows.length+'</strong> Specialists</span></div>'+
         '<div class="cc-flow-stage"><div class="cc-flow-grid" aria-hidden="true"></div><svg class="cc-flow-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">'+links+'</svg>'+
-          '<div class="cc-flow-coordinator"><span class="cc-flow-coordinator-mark">VJ</span><span><strong>VJCT AI Coordinator</strong><small>Orchestration layer</small></span><span class="cc-flow-core-pulse"></span></div>'+nodes+
+          '<div class="cc-flow-coordinator '+statusClass(coordinatorStatus)+'"><span class="cc-flow-coordinator-mark">VJ</span><span><strong>VJCT AI Coordinator</strong><small>Coordinator · '+esc(statusLabel(coordinatorStatus))+'</small></span><span class="cc-flow-core-pulse"></span></div>'+nodes+
         '</div>'+
         '<div class="cc-flow-detail"><div><span class="cc-flow-detail-kicker">SELECTED SPECIALIST</span><h3>'+esc(selectedAgent.name)+'</h3><p>'+esc(selectedAgent.detail)+'</p><div class="cc-flow-detail-meta"><span class="cc-status-pill '+statusClass(selectedAgent.status)+'">'+esc(statusLabel(selectedAgent.status))+'</span><span>Last execution: '+esc(selectedAgent.lastRun ? new Date(selectedAgent.lastRun).toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/London'}) : 'Not recorded')+'</span><span>Latest result: '+esc(selectedAgent.lastResult)+'</span></div></div><button type="button" class="cc-button cc-primary cc-flow-run" data-action="run:'+selectedAgent.id+'" '+(selectedAgent.enabled?'':'disabled')+'>Run specialist</button></div>'+
-        '<p class="cc-flow-footnote">Connections show the Coordinator&#39;s routing structure. Animated activity is shown only for agents the database reports as running; no simulated task traffic is displayed.</p>'+
+        '<p class="cc-flow-footnote">Connections show the Coordinator&#39;s routing structure. Node states use the latest saved execution plus agent configuration. Animated activity is shown only for live running states; no simulated task traffic is displayed.</p>'+
       '</section>';
   }
   async function refresh() {
