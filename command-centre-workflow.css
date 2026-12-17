@@ -116,3 +116,14 @@
  .cc-flow-department:last-child{grid-column:auto}
  .cc-flow-department:last-child>div{grid-template-columns:1fr 1fr}
 }
+
+
+/* Workflow diagram: crisp, legible and intentionally layered rather than over-decorated. */
+.cc-workflow-panel{border-radius:14px!important;box-shadow:0 4px 16px rgba(20,48,78,.045)!important}
+.cc-flow-stage{background:linear-gradient(180deg,#f8fbff,#f1f6fc);border:1px solid #e1eaf3;border-radius:14px;box-shadow:inset 0 1px 0 #fff}
+.cc-flow-online strong{background:#e7f0fa;color:#255b8c}
+.cc-flow-toolband,.cc-flow-department{box-shadow:0 3px 10px rgba(18,49,80,.045)}
+.cc-flow-workspace{box-shadow:0 8px 18px rgba(17,53,87,.13);border-color:#315d84}
+.cc-flow-numerics article{border-radius:10px;background:#fff;box-shadow:none}
+.cc-flow-numerics strong{font-size:1.25rem}
+.cc-flow-dept-agent:hover{transform:none;box-shadow:0 2px 7px rgba(22,65,105,.07)}
