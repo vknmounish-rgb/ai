@@ -28,8 +28,10 @@
 @media(max-width:600px){.profile-form{grid-template-columns:1fr}.profile-field.full{grid-column:auto}.profile-head{align-items:flex-start}}
 </style></head>
 <body>
+<nav class="navbar"><div class="container nav-wrap"><a href="/" class="brand"><span class="brand-logo" aria-hidden="true"><svg viewBox="0 0 64 64" role="img"><rect x="8" y="14" width="24" height="24" rx="5"></rect><rect x="32" y="26" width="24" height="24" rx="5"></rect><path d="M32 26V20a6 6 0 0 0-6-6h-6"></path><path d="M32 38v6a6 6 0 0 1-6 6h-6"></path></svg></span><span class="brand-wordmark"><span>VJ</span><span>CLOUDTECH</span></span></a><div class="nav-links"><a href="/">Home</a><a href="about.html">About</a><a href="services.html">Services</a><a href="industries.html">Industries</a><a href="ai-chat.html">AI Assistant</a><a href="contact.html">Contact</a><a href="login.html">Sign in</a><a class="btn" href="signup.html">Create account</a></div></div></nav>
+
 <main class="profile-shell">
-<p><a href="/">← VJ CloudTech home</a></p>
+<p></p>
 <section class="profile-card">
 <div class="profile-head"><div id="avatar" class="profile-avatar" aria-hidden="true">VJ</div><div><h1>My profile</h1><p id="signedInEmail" class="profile-muted">Checking your account…</p></div></div>
 <form id="profileForm">
@@ -44,7 +46,7 @@
 <p id="status" class="profile-status" role="status" aria-live="polite"></p>
 <section class="profile-section"><h2>Account security</h2><p id="mfaStatus" class="profile-note">Checking authenticator status…</p><p class="profile-note">If you change your email address, Supabase may send confirmation links to verify the change. Phone changes require SMS verification to complete.</p><a href="login.html">Sign-in page</a></section>
 </section></main>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script><script src="supabase-config.js"></script><script src="supabase-auth.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script><script src="supabase-config.js"></script><script src="supabase-auth.js"></script><script src="profile-menu.js"></script>
 <script>
 (async()=>{
  const $=id=>document.getElementById(id),client=window.vjSupabase;
