@@ -1,6 +1,6 @@
 const SITE_CONFIG = {
   email: 'vjcloudtech@vjct.co.uk',
-  phoneInternational: '447563716225',
+  phoneInternational: '447466310433',
   notifyWebhook: 'https://hooks.zapier.com/hooks/catch/26526447/ucfeqg8/',
   aiEndpoint: window.VJ_AI_ENDPOINT || '',
   aiModel: window.VJ_AI_MODEL || ''
