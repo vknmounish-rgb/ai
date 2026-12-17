@@ -1,32 +1,16 @@
+/* VJ CloudTech public-site interactions and AI assistant. */
 const SITE_CONFIG = {
   email: 'vjcloudtech@vjct.co.uk',
   phoneInternational: '447466310433',
-  notifyWebhook: 'https://hooks.zapier.com/hooks/catch/26526447/ucfeqg8/',
-  aiEndpoint: window.VJ_AI_ENDPOINT || '',
-  aiModel: window.VJ_AI_MODEL || ''
+  supabaseUrl: window.VJ_SUPABASE_URL || '',
+  publishableKey: window.VJ_SUPABASE_ANON_KEY || '',
+  aiEndpoint: window.VJ_AI_ENDPOINT || ''
 };
 
 let chatHistory = [];
-let aiUnavailable = false;
+let chatSending = false;
 
-function loadScript(src) {
-  return new Promise((resolve, reject) => {
-    if (document.querySelector('script[src="' + src + '"]')) {
-      resolve();
-      return;
-    }
-    const s = document.createElement('script');
-    s.src = src;
-    s.onload = () => resolve();
-    s.onerror = () => reject(new Error('Failed to load ' + src));
-    document.head.appendChild(s);
-  });
-}
-
-// Supabase Auth handles account credentials and browser sessions.
-async function ensureAuth() { return true; }
-
-async function fetchWithTimeout(url, options, timeoutMs = 15000) {
+async function fetchWithTimeout(url, options, timeoutMs = 20000) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -36,136 +20,128 @@ async function fetchWithTimeout(url, options, timeoutMs = 15000) {
   }
 }
 
-function appendMessage(text, role, bodyEl) {
-  const div = document.createElement('div');
-  div.className = 'vj-msg ' + role;
-  div.textContent = text;
-  bodyEl.appendChild(div);
+function appendMessage(message, role, bodyEl) {
+  const element = document.createElement('div');
+  element.className = 'vj-msg ' + role;
+  element.textContent = String(message);
+  bodyEl.appendChild(element);
   bodyEl.scrollTop = bodyEl.scrollHeight;
-  return div;
+  return element;
 }
 
-function localPreviewReply(message) {
-  const text = message.toLowerCase();
-  if (text.includes('price') || text.includes('cost') || text.includes('quote')) {
-    return 'Pricing depends on scope, users and timeline. Share a few details and we will send a tailored quote by email or WhatsApp.';
-  }
-  if (text.includes('sap')) {
-    return 'We work with SAP and SuccessFactors on implementation, integration and ongoing support. Which module or process are you looking at?';
-  }
-  if (text.includes('cloud')) {
-    return 'We support cloud migration, governance and day-to-day operations. Are you currently on Azure, AWS or on-prem?';
-  }
-  if (text.includes('security') || text.includes('cyber')) {
-    return 'We help with identity, backup, monitoring and incident readiness. Happy to review your current setup if you share a few details.';
-  }
-  return 'Thanks for your message. Leave your email or WhatsApp number and the team will get back to you shortly.';
+function localPreviewReply() {
+  return 'The AI service is temporarily unavailable. Please email vjcloudtech@vjct.co.uk and our team will respond to your enquiry.';
 }
 
 function seedWelcome(bodyEl) {
   if (!bodyEl || bodyEl.children.length) return;
-  appendMessage('Hello, I am your VJ CloudTech AI assistant. How can I help you today?', 'bot', bodyEl);
+  appendMessage('Hello, I am the VJ CloudTech AI assistant. Ask me about SAP, cloud, integration or our services.', 'bot', bodyEl);
 }
 
-async function sendMessage(vjInput, vjBody) {
-  const message = vjInput.value.trim();
+function getAiEndpoint() {
+  if (SITE_CONFIG.aiEndpoint) return SITE_CONFIG.aiEndpoint;
+  if (!SITE_CONFIG.supabaseUrl) return '';
+  return SITE_CONFIG.supabaseUrl.replace(/\/$/, '') + '/functions/v1/vj-ai';
+}
+
+async function sendMessage(input, body, sendButton) {
+  if (chatSending) return;
+  const message = input.value.trim();
   if (!message) return;
-
-  appendMessage(message, 'user', vjBody);
-  vjInput.value = '';
-  const botDiv = document.createElement('div');
-  botDiv.className = 'vj-msg bot';
-  botDiv.textContent = 'VJ AI is typing...';
-  vjBody.appendChild(botDiv);
-
-  const emailMatch = message.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
-  const phoneMatch = message.match(/(?:\+?\d[\d\s().-]{7,}\d)/);
-
-  await sendNotification('ai_message', {
-    message,
-    messagePreview: message.slice(0, 140),
-    contactEmail: emailMatch ? emailMatch[0] : '',
-    contactPhone: phoneMatch ? phoneMatch[0] : ''
-  });
-
-  const payload = {
-    message,
-    model: SITE_CONFIG.aiModel || undefined,
-    messages: [...chatHistory, { role: 'user', content: message }]
-  };
-
-  if (!SITE_CONFIG.aiEndpoint || aiUnavailable) {
-    botDiv.textContent = localPreviewReply(message);
+  if (message.length > 2000) {
+    appendMessage('Please keep each message under 2,000 characters.', 'bot', body);
     return;
   }
 
+  chatSending = true;
+  if (sendButton) sendButton.disabled = true;
+  input.disabled = true;
+  appendMessage(message, 'user', body);
+  input.value = '';
+  const replyElement = appendMessage('VJ AI is preparing a response…', 'bot', body);
+
+  const endpoint = getAiEndpoint();
+  if (!endpoint || !SITE_CONFIG.publishableKey) {
+    replyElement.textContent = localPreviewReply();
+    chatSending = false;
+    input.disabled = false;
+    if (sendButton) sendButton.disabled = false;
+    input.focus();
+    return;
+  }
+
+  const messages = [...chatHistory, { role: 'user', content: message }].slice(-12);
   try {
-    const resp = await fetchWithTimeout(SITE_CONFIG.aiEndpoint, {
+    const response = await fetchWithTimeout(endpoint, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
-    }, 15000);
-
-    if (!resp.ok) throw new Error('Network error');
-    const data = await resp.json();
-    const reply = data.reply || data.output || (data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || localPreviewReply(message);
-    botDiv.textContent = reply;
-
-    chatHistory.push({ role: 'user', content: message });
-    chatHistory.push({ role: 'assistant', content: reply });
-    if (chatHistory.length > 20) chatHistory = chatHistory.slice(-20);
-  } catch {
-    aiUnavailable = true;
-    botDiv.textContent = localPreviewReply(message);
+      headers: {
+        'Content-Type': 'application/json',
+        'apikey': SITE_CONFIG.publishableKey
+      },
+      body: JSON.stringify({ messages })
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const reason = response.status === 429
+        ? 'The assistant is receiving too many requests. Please wait a few minutes and try again.'
+        : 'The AI assistant is temporarily unavailable. Please email vjcloudtech@vjct.co.uk for help.';
+      throw new Error(result.error || reason);
+    }
+    const reply = typeof result.reply === 'string' ? result.reply.trim() : '';
+    if (!reply) throw new Error('The assistant returned an empty response. Please try again.');
+    replyElement.textContent = reply;
+    chatHistory = [...messages, { role: 'assistant', content: reply }].slice(-10);
+  } catch (error) {
+    replyElement.textContent = error.name === 'AbortError'
+      ? 'The response took too long. Please try again.'
+      : (error.message || localPreviewReply());
+  } finally {
+    chatSending = false;
+    input.disabled = false;
+    if (sendButton) sendButton.disabled = false;
+    input.focus();
+    body.scrollTop = body.scrollHeight;
   }
 }
 
 function initChatWidget() {
-  const toggleBtn = document.getElementById('vjToggle');
-  const windowEl = document.getElementById('vjWindow');
-  const bodyEl = document.getElementById('vjBody');
-  const inputEl = document.getElementById('vjInput');
-  const sendEl = document.getElementById('vjSend');
+  const toggle = document.getElementById('vjToggle');
+  const chatWindow = document.getElementById('vjWindow');
+  const body = document.getElementById('vjBody');
+  const input = document.getElementById('vjInput');
+  const send = document.getElementById('vjSend');
+  if (!chatWindow || !body || !input || !send) return;
 
-  if (!windowEl || !bodyEl || !inputEl || !sendEl) return;
-
-  seedWelcome(bodyEl);
-
-  if (toggleBtn) {
-    toggleBtn.addEventListener('click', () => {
-      const isOpening = windowEl.classList.contains('vj-hidden');
-      windowEl.classList.toggle('vj-hidden', !isOpening);
-      toggleBtn.setAttribute('aria-expanded', String(isOpening));
-      if (isOpening) inputEl.focus();
+  seedWelcome(body);
+  if (toggle) {
+    toggle.setAttribute('aria-controls', 'vjWindow');
+    toggle.setAttribute('aria-expanded', String(!chatWindow.classList.contains('vj-hidden')));
+    toggle.addEventListener('click', () => {
+      const opening = chatWindow.classList.contains('vj-hidden');
+      chatWindow.classList.toggle('vj-hidden', !opening);
+      toggle.setAttribute('aria-expanded', String(opening));
+      if (opening) input.focus();
     });
   } else {
-    windowEl.classList.remove('vj-hidden');
+    chatWindow.classList.remove('vj-hidden');
   }
 
-  sendEl.addEventListener('click', () => sendMessage(inputEl, bodyEl));
-  inputEl.addEventListener('keypress', (e) => {
-    if (e.key === 'Enter') sendMessage(inputEl, bodyEl);
+  send.addEventListener('click', () => sendMessage(input, body, send));
+  input.addEventListener('keydown', event => {
+    if (event.key === 'Enter' && !event.shiftKey) {
+      event.preventDefault();
+      sendMessage(input, body, send);
+    }
   });
 }
 
 function whatsappLink(prefill) {
-  return `https://wa.me/${SITE_CONFIG.phoneInternational}?text=${encodeURIComponent(prefill)}`;
+  return 'https://wa.me/' + SITE_CONFIG.phoneInternational + '?text=' + encodeURIComponent(prefill || 'Hello VJ CloudTech, I would like to make an enquiry.');
 }
 
-document.addEventListener('DOMContentLoaded', async () => {
-  await ensureAuth();
+document.addEventListener('DOMContentLoaded', () => {
   initChatWidget();
-  const navLinks = document.querySelector('.nav-links');
-  if (navLinks && !navLinks.querySelector('[data-secure-login]')) {
-    const loginLink = document.createElement('a');
-    loginLink.href = 'login.html';
-    loginLink.textContent = 'Login';
-    loginLink.setAttribute('data-secure-login', '');
-    navLinks.appendChild(loginLink);
-  }
-
-  document.querySelectorAll('[data-whatsapp-msg]').forEach((el) => {
-    el.setAttribute('href', whatsappLink(el.dataset.whatsappMsg));
+  document.querySelectorAll('[data-whatsapp-msg]').forEach(element => {
+    element.setAttribute('href', whatsappLink(element.dataset.whatsappMsg));
   });
-
 });
