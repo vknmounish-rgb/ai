@@ -194,3 +194,42 @@
 .cc-site-header .nav-links a{font-weight:560}
 .cc-footer{border-top:1px solid #e0e8f0;color:#78899b}
 @media(max-width:640px){.cc-shell{padding:14px 14px 24px}.cc-hero{border-radius:12px}}
+
+
+/* Executive Overview refinement — quiet, information-led enterprise UI. */
+.cc-overview-intro{display:flex;align-items:center;justify-content:space-between;gap:20px;margin:2px 0 22px;padding:22px 24px;border:1px solid #dfe7ef;border-radius:14px;background:linear-gradient(105deg,#fff 0%,#f7fafd 100%)}
+.cc-section-kicker{display:block;color:#66809a;font-size:.62rem;font-weight:800;letter-spacing:.13em}
+.cc-overview-intro h3{margin:7px 0 3px;color:#1b3048;font-size:1.25rem;letter-spacing:-.025em}
+.cc-overview-intro p{margin:0;color:#6e7f92;font-size:.77rem;line-height:1.6}
+.cc-overview-live{display:inline-flex;align-items:center;gap:8px;flex:0 0 auto;padding:8px 11px;border:1px solid #dce9e1;border-radius:7px;background:#f6fbf7;color:#47765b;font-size:.68rem;font-weight:650}
+.cc-live-dot{width:7px;height:7px;border-radius:50%;background:#3c9b66;box-shadow:0 0 0 3px #e0f1e6}
+.cc-kpi-section{margin-bottom:23px}
+.cc-section-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;margin:0 0 11px}
+.cc-section-heading h3{margin:0;color:#243950;font-size:.9rem;font-weight:750}
+.cc-section-heading p{margin:4px 0 0;color:#8492a2;font-size:.68rem}
+.cc-section-note{color:#8b9aab;font-size:.56rem;font-weight:800;letter-spacing:.1em}
+.cc-kpis{gap:10px}
+.cc-kpi{position:relative;min-height:106px;padding:15px 16px 13px;border-radius:10px!important}
+.cc-kpi:before{content:"";position:absolute;top:0;left:15px;right:15px;height:2px;border-radius:0 0 2px 2px;background:#c8d8e8}
+.cc-kpi span{color:#6e8094;font-size:.68rem;font-weight:600}
+.cc-kpi strong{margin-top:7px;color:#1c3855;font-size:1.7rem;font-weight:750;letter-spacing:-.04em}
+.cc-kpi small{color:#8b99a8;font-size:.61rem}
+.cc-shortcut-heading{margin-top:4px}
+.cc-shortcut-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.cc-shortcut-card{display:flex;align-items:center;gap:13px;width:100%;min-height:88px;padding:16px;text-align:left;border:1px solid #e0e8f0;border-radius:12px;background:#fff;color:#243950;font:inherit;cursor:pointer;transition:border-color .18s,background .18s,transform .18s}
+.cc-shortcut-card:hover{border-color:#b7cadd;background:#fbfdff;transform:translateY(-2px)}
+.cc-shortcut-icon{display:grid;place-items:center;flex:0 0 38px;height:38px;border-radius:9px;background:#edf3f8;color:#365b7c;font-size:.65rem;font-weight:800;letter-spacing:.04em}
+.cc-shortcut-copy{display:block;min-width:0;flex:1}
+.cc-shortcut-copy strong,.cc-shortcut-copy small{display:block}
+.cc-shortcut-copy strong{color:#243950;font-size:.77rem;font-weight:750}
+.cc-shortcut-copy small{margin-top:4px;color:#7b8b9d;font-size:.65rem;line-height:1.5}
+.cc-shortcut-arrow{color:#7c91a6;font-size:1.15rem}
+.cc-run-panel{border-radius:12px;box-shadow:0 4px 14px rgba(20,48,78,.04)}
+.cc-readable-report{box-shadow:none}
+.cc-agent-card{box-shadow:none}
+@media(max-width:640px){
+ .cc-overview-intro{align-items:flex-start;flex-direction:column;padding:18px}
+ .cc-shortcut-grid{grid-template-columns:1fr}
+ .cc-section-heading{align-items:flex-start}
+ .cc-kpi{min-height:100px}
+}
