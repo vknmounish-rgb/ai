@@ -446,3 +446,21 @@ body{letter-spacing:-.01em}
 @media(max-width:850px){.glance-metrics{gap:10px}.glance-metrics>a.glance-card{min-height:172px}.capability-matrix>a{min-height:166px}}
 @media(max-width:580px){.glance-heading{gap:12px}.glance-heading h2{font-size:1.8rem}.glance-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.glance-metrics>a.glance-card{min-height:160px;padding:15px}.glance-card-top small{font-size:.52rem}.glance-metrics>a.glance-card>strong{font-size:2rem}.glance-card-region>strong{font-size:1.65rem!important}.glance-metrics>a.glance-card>span:not(.glance-card-top){font-size:.8rem}.glance-metrics>a.glance-card>small.glance-detail{font-size:.64rem}.capability-matrix>a{min-height:0;padding:19px 17px;grid-template-columns:34px minmax(0,1fr);gap:10px 12px}.capability-matrix>a>span{width:32px;height:32px}.capability-matrix strong{font-size:.96rem}.capability-matrix p{font-size:.78rem}}
 @media(prefers-reduced-motion:reduce){.glance-card:after,.glance-card-top b,.capability-matrix>a:before{transition:none}}
+
+
+/* Editorial photographic page backgrounds — VJCT blue treatment retained */
+.page-hero--services{
+  background-image:linear-gradient(105deg,rgba(4,25,55,.94) 0%,rgba(5,43,83,.86) 48%,rgba(5,57,101,.72) 100%),url('https://images.unsplash.com/photo-1519389950473-47ba0277781c?auto=format&fit=crop&w=2000&q=85');
+  background-position:center;background-size:cover;background-repeat:no-repeat;
+}
+.page-hero--industries{
+  background-image:linear-gradient(105deg,rgba(4,25,55,.94) 0%,rgba(5,43,83,.86) 48%,rgba(5,57,101,.72) 100%),url('https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=2000&q=85');
+  background-position:center;background-size:cover;background-repeat:no-repeat;
+}
+.page-hero--about{
+  background-image:linear-gradient(105deg,rgba(4,25,55,.94) 0%,rgba(5,43,83,.86) 52%,rgba(5,57,101,.72) 100%),url('https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&fit=crop&w=2000&q=85');
+  background-position:center;background-size:cover;background-repeat:no-repeat;
+}
+@media(max-width:640px){
+  .page-hero--services,.page-hero--industries,.page-hero--about{background-position:58% center}
+}
