@@ -233,3 +233,28 @@
  .cc-section-heading{align-items:flex-start}
  .cc-kpi{min-height:100px}
 }
+
+
+/* Action checklist — clear ownership, source traceability and simple task controls. */
+.cc-checklist-summary{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 0 13px;padding:12px 15px;border:1px solid #dfe7ef;border-radius:10px;background:#fff;color:#718096;font-size:.7rem}
+.cc-checklist-summary strong{color:#24435f;font-size:.78rem}
+.cc-checklist-list{display:grid;gap:10px}
+.cc-checklist-item{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:15px 16px;border:1px solid #e0e8f0;border-radius:12px;background:#fff}
+.cc-checklist-main{min-width:0;flex:1}
+.cc-checklist-title-row{display:flex;align-items:flex-start;gap:10px}
+.cc-checklist-title-row>strong{color:#263c54;font-size:.78rem;line-height:1.5}
+.cc-checklist-check{position:relative;display:inline-flex;flex:0 0 18px;width:18px;height:18px;margin-top:1px;cursor:pointer}
+.cc-checklist-check input{position:absolute;inset:0;width:18px;height:18px;margin:0;opacity:0;cursor:pointer}
+.cc-checklist-check span{width:18px;height:18px;border:1px solid #b8c6d4;border-radius:5px;background:#fff}
+.cc-checklist-check input:checked+span{border-color:#2c6b9f;background:#2c6b9f}
+.cc-checklist-check input:checked+span:after{content:"✓";display:block;color:#fff;text-align:center;font-size:13px;font-weight:800;line-height:16px}
+.cc-checklist-meta{display:flex;flex-wrap:wrap;gap:5px 13px;margin:9px 0 0 28px;color:#8492a2;font-size:.62rem}
+.cc-checklist-meta .cc-view-tag{font-size:.55rem}
+.cc-checklist-source,.cc-checklist-no-source{display:inline-block;margin:8px 0 0 28px;font-size:.67rem;font-weight:700}
+.cc-checklist-source{color:#245b91;text-decoration:underline;text-underline-offset:2px}
+.cc-checklist-no-source{color:#9a7a4a;font-weight:600}
+.cc-checklist-actions{display:flex;flex:0 0 auto;gap:7px;align-items:center}
+.cc-checklist-actions .cc-button{min-height:34px;padding:0 11px;font-size:.65rem}
+.cc-checklist-item.is-done{background:#f8fafb}
+.cc-checklist-item.is-done .cc-checklist-title-row>strong{color:#83909e;text-decoration:line-through}
+@media(max-width:700px){.cc-checklist-item{align-items:stretch;flex-direction:column;gap:11px}.cc-checklist-actions{justify-content:flex-end}.cc-checklist-meta{line-height:1.6}}
