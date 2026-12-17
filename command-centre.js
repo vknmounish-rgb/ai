@@ -20,7 +20,7 @@
   ['reports','Reports and Analytics'],['activity','Agent Activity Logs'],['settings','Settings and Integrations']
  ];
  const data={agents:[],executions:[],opportunities:[],approvals:[],leads:[],emails:[],reports:[],logs:[],campaigns:[],notifications:[],integrations:[],jobs:[]};
- let current='overview',busy=false;
+ let current='overview',busy=false,loadingData=false;
  const TASKS_KEY='vjct-command-centre-checklist-v1';
  let checklist=(()=>{try{return JSON.parse(localStorage.getItem(TASKS_KEY)||'[]')}catch{return []}})();
  function saveChecklist(){try{localStorage.setItem(TASKS_KEY,JSON.stringify(checklist));}catch(e){console.warn('Checklist could not be saved locally',e);}}
@@ -104,10 +104,11 @@
  function deny(msg,show){gateMessage.textContent=msg;loginLink.hidden=!show;gate.hidden=false;app.hidden=true;}
  async function query(table,order='created_at.desc',limit=100){const {data:d,error}=await client().from(table).select('*').order(order.split('.')[0],{ascending:order.endsWith('.asc')}).limit(limit);if(error)throw error;return d||[];}
  async function refresh(){
+  loadingData=true;render();$('ccViews')?.setAttribute('aria-busy','true');
   const tables=['agents','agent_executions','opportunities','approval_requests','sales_leads','email_records','reports','agent_logs','marketing_campaigns','notifications','integrations','scheduled_jobs'];
   const results=await Promise.all(tables.map(t=>query(t,t==='agents'?'agent_id.asc':t==='opportunities'?'deadline_at.asc':t==='reports'?'generated_at.desc':'created_at.desc')));
   tables.forEach((t,i)=>data[t]=results[i]);
-  render();
+  loadingData=false;$('ccViews')?.removeAttribute('aria-busy');render();
  }
  function setView(view){
   if(!VIEWS.some(v=>v[0]===view))return;
@@ -214,7 +215,7 @@
   else if(current==='settings')html=renderSettings();
   if(runState.active||runState.results.length)html=renderRunPanel()+html;
   $('ccViews').replaceChildren();
-  const section=document.createElement('section');section.className='cc-view';section.dataset.view=current;section.innerHTML=html;$('ccViews').appendChild(section);
+  const section=document.createElement('section');section.className='cc-view'+(loadingData?' is-loading-data':'');section.dataset.view=current;section.innerHTML=html;$('ccViews').appendChild(section);
   window.dispatchEvent(new CustomEvent('cc:view-rendered',{detail:{view:current}}));
  }
  async function invokeAgent(id){
