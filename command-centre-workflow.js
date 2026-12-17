@@ -19,6 +19,7 @@
   let executionRows = [];
   let channel = null;
   let refreshPending = false;\n  let refreshing = false;
+  let firstLoad = true;
   const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
   const statusLabel = value => String(value || 'not reported').replaceAll('_',' ');
   const statusClass = value => {
