@@ -258,3 +258,18 @@
 .cc-checklist-item.is-done{background:#f8fafb}
 .cc-checklist-item.is-done .cc-checklist-title-row>strong{color:#83909e;text-decoration:line-through}
 @media(max-width:700px){.cc-checklist-item{align-items:stretch;flex-direction:column;gap:11px}.cc-checklist-actions{justify-content:flex-end}.cc-checklist-meta{line-height:1.6}}
+
+/* Premium motion and data-loading feedback */
+.cc-view{animation:ccViewEnter .3s cubic-bezier(.2,.7,.2,1) both}
+@keyframes ccViewEnter{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+#ccViews[aria-busy="true"]:after{content:"";display:block;height:3px;margin:0 0 14px;border-radius:99px;background:linear-gradient(90deg,#e7edf4,#8fb3d6,#e7edf4);background-size:220% 100%;animation:ccLoadingSweep 1s ease-in-out infinite}
+@keyframes ccLoadingSweep{from{background-position:100% 0}to{background-position:-120% 0}}
+.cc-button,.cc-tab,.cc-shortcut-card,.cc-flow-node,.cc-flow-dept-agent{transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease,background .18s ease}
+.cc-button:active,.cc-tab:active{transform:translateY(1px) scale(.985)}
+.cc-button:focus-visible,.cc-tab:focus-visible,.cc-shortcut-card:focus-visible{outline:3px solid #8bb8e4;outline-offset:3px}
+.cc-progress-track span{position:relative;overflow:hidden}
+.cc-progress-track span:after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent,rgba(255,255,255,.4),transparent);transform:translateX(-100%);animation:ccProgressSheen 1.7s ease-in-out infinite}
+@keyframes ccProgressSheen{to{transform:translateX(100%)}}
+.cc-run-panel{animation:ccPanelIn .28s ease both}
+@keyframes ccPanelIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){.cc-view,#ccViews[aria-busy="true"]:after,.cc-progress-track span:after,.cc-run-panel{animation:none!important}.cc-button,.cc-tab,.cc-shortcut-card{transition:none!important}}
