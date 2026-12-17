@@ -273,3 +273,24 @@
 .cc-run-panel{animation:ccPanelIn .28s ease both}
 @keyframes ccPanelIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){.cc-view,#ccViews[aria-busy="true"]:after,.cc-progress-track span:after,.cc-run-panel{animation:none!important}.cc-button,.cc-tab,.cc-shortcut-card{transition:none!important}}
+
+
+/* Action Checklist progress module on executive overview */
+.cc-checklist-overview{margin:18px 0 24px;padding:20px;border:1px solid #d6e4f2;border-radius:18px;background:linear-gradient(130deg,#f5f9fe 0%,#fff 72%);box-shadow:0 9px 26px #153b6410}
+.cc-checklist-overview-head{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.cc-checklist-overview-head h3{margin:5px 0;color:#183b60;font-size:1.12rem}
+.cc-checklist-overview-head p{margin:0;color:#718399;font-size:.75rem;line-height:1.5}
+.cc-checklist-overview-head .cc-button{flex:0 0 auto}
+.cc-checklist-overview-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:16px 0 12px}
+.cc-checklist-overview-stats>div{display:flex;align-items:baseline;gap:8px;padding:12px 14px;border:1px solid #e0e9f2;border-radius:12px;background:#fff}
+.cc-checklist-overview-stats strong{color:#174f83;font-size:1.45rem;letter-spacing:-.04em}
+.cc-checklist-overview-stats span{color:#72849a;font-size:.72rem;font-weight:700}
+.cc-checklist-overview-list{display:grid;gap:0;border-top:1px solid #e7edf4}
+.cc-checklist-overview-row{display:grid;grid-template-columns:9px minmax(0,1fr) auto;align-items:center;gap:10px;padding:10px 2px;border-bottom:1px solid #edf1f5}
+.cc-task-status-dot{width:8px;height:8px;border-radius:50%}
+.cc-task-status-dot.is-progress{background:#d49a3b;box-shadow:0 0 0 3px #d49a3b20}
+.cc-task-status-dot.is-done{background:#319675;box-shadow:0 0 0 3px #31967520}
+.cc-task-overview-title{overflow:hidden;color:#344e69;font-size:.76rem;text-overflow:ellipsis;white-space:nowrap}
+.cc-task-overview-state{color:#77899c;font-size:.68rem;font-weight:750;white-space:nowrap}
+.cc-checklist-overview-empty{margin:13px 0 0;color:#788a9c;font-size:.76rem}
+@media(max-width:600px){.cc-checklist-overview{padding:15px}.cc-checklist-overview-head{align-items:flex-start;flex-direction:column}.cc-checklist-overview-stats{gap:6px}.cc-checklist-overview-stats>div{align-items:flex-start;flex-direction:column;padding:10px}.cc-checklist-overview-row{grid-template-columns:8px minmax(0,1fr)}.cc-task-overview-state{grid-column:2}}
