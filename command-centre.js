@@ -105,10 +105,13 @@
  async function query(table,order='created_at.desc',limit=100){const {data:d,error}=await client().from(table).select('*').order(order.split('.')[0],{ascending:order.endsWith('.asc')}).limit(limit);if(error)throw error;return d||[];}
  async function refresh(){
   loadingData=true;render();$('ccViews')?.setAttribute('aria-busy','true');
-  const tables=['agents','agent_executions','opportunities','approval_requests','sales_leads','email_records','reports','agent_logs','marketing_campaigns','notifications','integrations','scheduled_jobs'];
-  const results=await Promise.all(tables.map(t=>query(t,t==='agents'?'agent_id.asc':t==='opportunities'?'deadline_at.asc':t==='reports'?'generated_at.desc':'created_at.desc')));
-  tables.forEach((t,i)=>data[t]=results[i]);
-  loadingData=false;$('ccViews')?.removeAttribute('aria-busy');render();
+  try{
+   const tables=['agents','agent_executions','opportunities','approval_requests','sales_leads','email_records','reports','agent_logs','marketing_campaigns','notifications','integrations','scheduled_jobs'];
+   const results=await Promise.all(tables.map(t=>query(t,t==='agents'?'agent_id.asc':t==='opportunities'?'deadline_at.asc':t==='reports'?'generated_at.desc':'created_at.desc')));
+   tables.forEach((t,i)=>data[t]=results[i]);
+  }finally{
+   loadingData=false;$('ccViews')?.removeAttribute('aria-busy');render();
+  }
  }
  function setView(view){
   if(!VIEWS.some(v=>v[0]===view))return;
