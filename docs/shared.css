@@ -71,6 +71,7 @@ section{padding:74px 0}
 .vj-send{background:var(--primary);color:#fff;border:none;border-radius:999px;padding:10px 14px;cursor:pointer}
 .vj-hidden{display:none !important}
 
+/* Auth – small top-right account control */
 .vj-auth-nav{position:relative;margin-left:auto;flex-shrink:0}
 .vj-auth-icon-btn{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;border:1px solid #c7d8f7;background:#fff;color:#203456;font-size:.82rem;font-weight:600;cursor:pointer;line-height:1;transition:border-color .15s,box-shadow .15s}
 .vj-auth-icon-btn:hover{border-color:var(--primary);color:var(--primary)}
@@ -81,6 +82,7 @@ section{padding:74px 0}
 .vj-auth-menu button{width:100%;margin-top:8px;padding:8px 10px;border:none;border-radius:8px;background:#f4f7fc;color:#203456;font-weight:600;cursor:pointer;font:inherit}
 .vj-auth-menu button:hover{background:#e8f0fe;color:var(--primary)}
 
+/* Auth modal */
 .vj-auth-overlay{position:fixed;inset:0;background:rgba(5,26,58,.55);display:flex;align-items:center;justify-content:center;z-index:20000;padding:16px}
 .vj-auth-modal{position:relative;width:min(400px,100%);background:#fff;border-radius:16px;padding:24px 22px 22px;box-shadow:0 24px 60px rgba(5,27,60,.35)}
 .vj-auth-close{position:absolute;top:10px;right:12px;border:none;background:transparent;font-size:1.5rem;line-height:1;color:#60708c;cursor:pointer}
@@ -102,3 +104,42 @@ section{padding:74px 0}
 .chat-badge{width:38px;height:38px;border-radius:11px;background:#fff;color:#123462;font-weight:800;display:flex;align-items:center;justify-content:center}
 @media (max-width:980px){.hero-grid,.two-col{grid-template-columns:1fr}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:640px){.grid,.metrics{grid-template-columns:1fr}.nav-wrap{flex-direction:column;align-items:flex-start}.hero{padding:74px 0}.vj-chat-window{right:10px;left:10px;width:auto;height:72vh}.brand-wordmark span:first-child{font-size:1.2rem}.brand-wordmark span:last-child{font-size:.92rem}.page-chat{height:72vh;min-height:500px}}
+
+
+/* VJCT premium interface layer — shared by public and account pages. */
+.navbar{background:rgba(255,255,255,.84);backdrop-filter:blur(18px) saturate(150%);-webkit-backdrop-filter:blur(18px) saturate(150%);border-bottom:1px solid rgba(191,211,240,.62);box-shadow:0 8px 28px rgba(12,43,83,.045);transition:background .25s ease,box-shadow .25s ease}
+.nav-links{gap:clamp(10px,1.35vw,18px)}
+.nav-links a:not(.btn){padding:9px 10px;border-radius:10px;transition:color .2s ease,background .2s ease,transform .2s ease}
+.nav-links a:not(.btn):hover{background:rgba(11,99,246,.075);transform:translateY(-1px)}
+.btn,.btn-outline{position:relative;overflow:hidden;transition:transform .22s cubic-bezier(.2,.8,.2,1),box-shadow .22s ease,filter .22s ease}
+.btn:hover,.btn-outline:hover{transform:translateY(-2px);filter:saturate(1.08)}
+.btn:hover{box-shadow:0 14px 28px rgba(11,99,246,.3)}
+.btn:active,.btn-outline:active{transform:scale(.98)}
+.card,.metric,.panel,.cta-band{transition:transform .28s cubic-bezier(.2,.8,.2,1),box-shadow .28s ease,border-color .28s ease}
+.card{position:relative}
+.card:hover{transform:translateY(-5px);box-shadow:0 22px 48px rgba(6,37,86,.16);border-color:#b9d2f6}
+.metric:hover{transform:translateY(-3px);box-shadow:0 16px 34px rgba(6,37,86,.11)}
+:where(a,button,input,select,textarea,summary):focus-visible{outline:3px solid rgba(0,145,255,.55);outline-offset:3px}
+.auth-card{position:relative;isolation:isolate;overflow:hidden;background:rgba(255,255,255,.76)!important;border:1px solid rgba(255,255,255,.8)!important;border-radius:24px!important;backdrop-filter:blur(24px) saturate(150%);-webkit-backdrop-filter:blur(24px) saturate(150%);box-shadow:0 28px 90px rgba(5,26,58,.22)!important;animation:vjctCardEnter .65s cubic-bezier(.18,.78,.25,1) both}
+.auth-card:before{content:"";position:absolute;inset:0 0 auto;height:3px;background:linear-gradient(90deg,#0b63f6,#00b3ff,#78caff);z-index:-1}
+body:has(.auth-card){min-height:100vh;background:radial-gradient(ellipse at 12% 8%,rgba(0,179,255,.18),transparent 34%),radial-gradient(ellipse at 90% 85%,rgba(11,99,246,.16),transparent 38%),linear-gradient(135deg,#eaf2ff,#f8fbff 48%,#e8f1ff)}
+.profile-card{background:rgba(255,255,255,.78)!important;border-color:rgba(255,255,255,.9)!important;backdrop-filter:blur(20px) saturate(145%);-webkit-backdrop-filter:blur(20px) saturate(145%);box-shadow:0 24px 70px rgba(6,37,86,.13)!important}
+@keyframes vjctCardEnter{from{opacity:0;transform:translateY(18px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media(max-width:640px){.nav-links{width:100%;justify-content:flex-start;gap:6px}.nav-links a:not(.btn){padding:8px}.auth-card{margin:24px auto!important;padding:24px 20px!important}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+
+.navbar{background:rgba(248,251,255,.84);backdrop-filter:blur(22px) saturate(165%);border-bottom:1px solid rgba(166,196,229,.4);box-shadow:0 8px 28px rgba(13,47,83,.055)}
+.nav-wrap{min-height:78px}.nav-links{gap:7px}
+.nav-links a{position:relative;padding:10px 12px;border-radius:12px;transition:transform .25s cubic-bezier(.2,.8,.2,1),background .25s,color .25s,box-shadow .25s}
+.nav-links a:not(.btn):hover{background:rgba(30,119,214,.09);color:#0756a7;transform:translateY(-2px);box-shadow:0 8px 20px rgba(24,92,157,.08)}
+.btn,.btn-outline{border-radius:13px;transition:transform .25s cubic-bezier(.2,.8,.2,1),box-shadow .25s,filter .25s}
+.btn:hover,.btn-outline:hover{transform:translateY(-3px) scale(1.015);box-shadow:0 15px 32px rgba(11,99,246,.24)}
+.card,.metric,.panel,.cta-band,.service-card,.feature-card{transform-style:preserve-3d;transition:transform .35s cubic-bezier(.2,.8,.2,1),box-shadow .35s,border-color .35s}
+.card:hover,.service-card:hover,.feature-card:hover{transform:perspective(900px) translateY(-7px) rotateX(1.2deg) rotateY(-1deg);box-shadow:0 24px 55px rgba(6,37,86,.15)}
+.metric:hover,.panel:hover{transform:translateY(-4px);box-shadow:0 18px 38px rgba(6,37,86,.1)}
+.hero{position:relative;isolation:isolate;overflow:hidden}
+.hero:after{content:"";position:absolute;z-index:-1;inset:-30% auto auto 55%;width:42vw;height:42vw;max-width:600px;max-height:600px;border:1px solid rgba(255,255,255,.17);border-radius:42%;background:radial-gradient(circle at 35% 35%,rgba(81,176,255,.24),rgba(10,79,150,.03) 60%,transparent 70%);animation:vjctOrbFloat 13s ease-in-out infinite alternate}
+@keyframes vjctOrbFloat{from{transform:translate3d(-12px,8px,0) rotate(-9deg)}to{transform:translate3d(28px,-22px,0) rotate(13deg)}}
+@media(max-width:1080px){.nav-wrap{align-items:flex-start;flex-wrap:wrap}.nav-links{display:flex!important;width:100%;justify-content:flex-start;flex-wrap:wrap;gap:5px}.nav-links a{font-size:.88rem;padding:8px 10px}}
+@media(max-width:640px){.nav-wrap{padding:10px 0}.nav-links{gap:3px}.nav-links a{font-size:.78rem;padding:7px 8px}.brand-logo{width:38px;height:38px}.brand-logo svg{width:38px;height:38px}.hero:after{width:75vw;height:75vw}}
+@media(prefers-reduced-motion:reduce){.hero:after{animation:none}}
