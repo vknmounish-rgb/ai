@@ -61,7 +61,7 @@ function enrichCitations(text: string, citations: Array<{url:string;title:string
   return citations.map(citation => {
     const line = lines.find(item => item.includes(citation.url));
     if (!line) return citation;
-    const evidence = line.match(/(?:Evidence|What it supports|Source information)\s*:\s*(.*?)(?=\s*(?:—|–|\\|)\s*(?:How used|Use|How the agent used it)\s*:|$)/i)?.[1]?.trim();
+    const evidence = line.match(/(?:Evidence|What it supports|Source information)\s*:\s*(.*?)(?=\s*(?:—|–|\|)\s*(?:How used|Use|How the agent used it)\s*:|$)/i)?.[1]?.trim();
     const action = line.match(/(?:How used|Use|How the agent used it)\s*:\s*(.*)$/i)?.[1]?.trim();
     return { ...citation, ...(evidence ? { description:evidence } : {}), ...(action ? { action_taken:action } : {}) };
   });
