@@ -1,7 +1,7 @@
 /* VJ CloudTech account menu and private profile avatars.
    Credentials stay in Supabase Auth. Avatar objects are private and scoped to the user's UUID. */
 (() => {
-  const ADMIN_EMAIL = 'vijaynellore@vjct.co.uk';
+  const ADMIN_EMAIL = window.VJSecureAuth?.ADMIN_EMAIL || 'vjcloudtech@vjct.co.uk';
   const COMMAND_CENTRE_ADMIN_EMAIL = 'vjcloudtech@vjct.co.uk';
   const COMMAND_CENTRE_URL = '/command-centre.html';
   const BUCKET = 'profile-avatars';
@@ -183,27 +183,28 @@
       return;
     }
     status.textContent = 'Uploading securely…';
-    const previousPath = user.user_metadata?.avatar_path;
-    const path = user.id + '/' + crypto.randomUUID() + '.' + (file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg');
-    const { error: uploadError } = await auth.client.storage.from(BUCKET).upload(path, file, {
-      contentType: file.type, cacheControl: '3600', upsert: false
-    });
-    if (uploadError) {
-      status.textContent = uploadError.message;
-      return;
+    try {
+      const previousPath = user.user_metadata?.avatar_path;
+      const path = user.id + '/' + crypto.randomUUID() + '.' + (file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg');
+      const { error: uploadError } = await auth.client.storage.from(BUCKET).upload(path, file, {
+        contentType: file.type, cacheControl: '3600', upsert: false
+      });
+      if (uploadError) throw uploadError;
+      const { data: updated, error: updateError } = await auth.client.auth.updateUser({
+        data: { avatar_path: path }
+      });
+      if (updateError) {
+        await auth.client.storage.from(BUCKET).remove([path]);
+        throw updateError;
+      }
+      if (previousPath) await auth.client.storage.from(BUCKET).remove([previousPath]);
+      await renderUser(updated.user);
+      status.textContent = 'Profile picture updated.';
+    } catch (error) {
+      status.textContent = error.message || 'Could not upload the profile picture. Please try again.';
+    } finally {
+      fileInput.value = '';
     }
-    const { data: updated, error: updateError } = await auth.client.auth.updateUser({
-      data: { avatar_path: path }
-    });
-    if (updateError) {
-      await auth.client.storage.from(BUCKET).remove([path]);
-      status.textContent = updateError.message;
-      return;
-    }
-    if (previousPath) await auth.client.storage.from(BUCKET).remove([previousPath]);
-    await renderUser(updated.user);
-    status.textContent = 'Profile picture updated.';
-    fileInput.value = '';
   });
 
   signOut.addEventListener('click', async () => {
