@@ -85,6 +85,7 @@
   data.reports.filter(r=>r.report_type==='agent_research'&&r.generated_by_agent).forEach(r=>{if(!latestByAgent.has(r.generated_by_agent))latestByAgent.set(r.generated_by_agent,r);});
   const dailyRows=AGENTS.map(a=>({agent:a,report:latestByAgent.get(a.id)}));
   return heading('Executive Overview','Operational figures from the live VJCT database. No demo activity is included.')+
+   '<div class="cc-workflow-slot" data-workflow-slot></div>'+
    '<div class="cc-kpis">'+kpi('Configured agents',configured,'Coordinator plus specialist agents')+kpi('Running agents',running,'Currently executing')+kpi('Paused / disabled',paused,'Not scheduled to run')+kpi('Failed agents',failed,'Require attention')+
    kpi('Verified opportunities',verified,'Source-verified records only')+kpi('High-priority opportunities',high,'Verified score ≥ 75')+kpi('Pending approvals',pending,'Director review required')+kpi('Active sales leads',data.leads.filter(x=>!['won','lost','closed'].includes(x.pipeline_stage)).length,'Open pipeline records')+'</div>'+
    '<div class="cc-grid-two"><article class="cc-panel"><div class="cc-panel-heading"><div><h3>Upcoming deadlines</h3><p>From stored opportunity records</p></div></div>'+(upcoming.length?upcoming.map(o=>'<div class="cc-report"><div><strong>'+esc(o.title)+'</strong><small>'+esc(o.buyer_or_customer||'Buyer not recorded')+'</small></div><em>'+date(o.deadline_at)+'</em></div>').join(''):empty('No opportunity deadlines are recorded.'))+'</article>'+
@@ -122,6 +123,7 @@
  }
  function renderReports(){
   return heading('Reports and Analytics','Readable research reports with clear sections, source links and provider details.')+
+   '<div class="cc-workflow-slot" data-workflow-slot></div>'+
    '<div class="cc-report-guide"><strong>How to read these reports</strong><span>Start with Executive Summary, review Top Findings, then check Risks and Recommended Follow-ups. Source links are provided at the end. Treat research as unverified until reviewed.</span></div>'+
    (data.reports.length?'<div class="cc-report-list cc-readable-reports">'+data.reports.map((r,i)=>{
     const content=r.content||{},markdown=String(content.markdown||JSON.stringify(content,null,2));
@@ -129,7 +131,7 @@
     return '<article class="cc-readable-report"><div class="cc-readable-report-head"><div><span class="cc-report-type">'+esc(String(r.report_type||'research').replaceAll('_',' '))+'</span><h3>'+esc(r.title||'Research report')+'</h3><p>'+esc(agentName(r.generated_by_agent||''))+' · '+date(r.generated_at)+'</p></div>'+tag('Needs review')+'</div>'+
      '<div class="cc-report-meta">'+(content.provider?'<span>Provider: <strong>'+esc(content.provider)+'</strong></span>':'')+(content.model?'<span>Model: <strong>'+esc(content.model)+'</strong></span>':'')+'</div>'+
      '<details class="cc-report-details" '+(i===0?'open':'')+'><summary>'+(i===0?'Read full report':'Open full report')+'</summary><div class="cc-markdown">'+formatMarkdown(markdown)+'</div>'+
-     (sources.length?'<div class="cc-report-sources"><h4>Source links</h4><ul>'+sources.map(s=>{const u=String(s.url||'');return /^https:\/\//i.test(u)?'<li><a href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">'+esc(s.title||u)+'</a></li>':'';}).join('')+'</ul></div>':'')+'</details></article>';
+     (sources.length?'<section class="cc-report-sources"><h4>Sources · '+sources.length+'</h4><div class="cc-source-list">'+sources.map(s=>{const u=String(s.url||s.source_url||'');if(!/^https:\/\//i.test(u))return '';const title=s.title||s.name||u;const description=s.description||s.snippet||s.summary||s.what_it_contains||'';const action=s.action_taken||s.how_used||s.used_for||s.relevance||'';return '<article class="cc-source-item"><div><a href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">'+esc(title)+'</a><small>'+esc(u)+'</small></div>'+(description?'<p><strong>Source information:</strong> '+esc(description)+'</p>':'<p><strong>Source information:</strong> No source description was saved with this citation.</p>')+(action?'<p><strong>How the agent used it:</strong> '+esc(action)+'</p>':'<p><strong>How the agent used it:</strong> No source-specific action note was returned. Check the findings in the report above.</p>')+'</article>';}).join('')+'</div></section>':'<section class="cc-report-sources"><h4>Sources</h4><p>No source links were saved with this report. Treat its findings as unverified until the sources are added.</p></section>')+'</details></article>';
    }).join('')+'</div>':empty('No reports have been generated yet. Run one agent or use Run all agents to create a complete research set.'));
  }
  function renderActivity(){
@@ -156,6 +158,7 @@
   if(runState.active||runState.results.length)html=renderRunPanel()+html;
   $('ccViews').replaceChildren();
   const section=document.createElement('section');section.className='cc-view';section.dataset.view=current;section.innerHTML=html;$('ccViews').appendChild(section);
+  window.dispatchEvent(new CustomEvent('cc:view-rendered',{detail:{view:current}}));
   document.querySelectorAll('.cc-menu-popover [data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===current));
  }
  async function invokeAgent(id){
@@ -229,7 +232,7 @@
   const holder=$('ccMenuPopover');
   holder.querySelectorAll('[data-view]').forEach(x=>x.remove());
   const back=holder.querySelector('a');
-  VIEWS.slice(1).forEach(([id,label])=>{const b=document.createElement('button');b.type='button';b.dataset.view=id;b.textContent=label;b.addEventListener('click',()=>setView(id));holder.insertBefore(b,back);});
+  VIEWS.filter(([id])=>!['uk','global'].includes(id)).slice(1).forEach(([id,label])=>{const b=document.createElement('button');b.type='button';b.dataset.view=id;b.textContent=label;b.addEventListener('click',()=>setView(id));holder.insertBefore(b,back);});
   document.querySelectorAll('.cc-tab').forEach(b=>b.addEventListener('click',()=>setView(b.dataset.view)));
   $('ccMenuButton').addEventListener('click',()=>{const open=holder.hidden;holder.hidden=!open;$('ccMenuButton').setAttribute('aria-expanded',String(open));});
   $('ccSignOut').addEventListener('click',async()=>{await window.VJSecureAuth.signOut();window.location.replace('login.html');});
