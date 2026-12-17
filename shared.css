@@ -222,3 +222,25 @@ body:has(.auth-card){background:radial-gradient(ellipse at 50% 0%,#eaf2fb,transp
 .site-footer-bottom{width:min(1160px,calc(100% - 48px));margin:28px auto 0;padding-top:16px;border-top:1px solid rgba(214,226,238,.18);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;color:#aebfd0;font-size:.78rem}
 @media(max-width:720px){.site-footer-inner{grid-template-columns:1fr;gap:22px}.site-footer-bottom{width:calc(100% - 32px)}}
 @media(prefers-reduced-motion:reduce){.hero:after{animation:none}}
+
+
+/* Site-wide consistency and accessibility corrections */
+.hero{background:linear-gradient(112deg,rgba(7,27,50,.94),rgba(10,43,76,.84) 52%,rgba(10,48,83,.70)),url("https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&w=2000&q=85") center/cover no-repeat;background-color:#0c2745}
+.hero-grid{position:relative;z-index:1}
+.hero .panel h3,.hero .panel li{color:#f4f8ff}
+.cta-band{color:#183653;background:linear-gradient(120deg,#eaf2fa,#fff)}
+.cta-band h3{color:#12385d}.cta-band p{color:#536b82}
+.cta-band .btn,.cta-band .btn-outline{background:#145db5!important;color:#fff!important;border:1px solid #145db5!important}
+.btn,.vj-send,.vj-chat-btn{background:#145db5;color:#fff}.btn:hover,.vj-send:hover,.vj-chat-btn:hover{background:#104b91;color:#fff}
+.btn-outline{background:#fff;color:#104b91;border:1px solid #9bb8d5}
+.navbar{background:rgba(255,255,255,.96);border-bottom:1px solid #dce5ef;box-shadow:0 3px 14px rgba(15,43,72,.045)}
+.nav-links a:not(.btn){color:#304a65}.nav-links a:not(.btn):hover{color:#1059a4;background:#f0f5fb}
+.site-footer{margin-top:0;padding:42px 0 20px;background:#0b223b;color:#d6e2ee}
+.site-footer-inner{width:min(1160px,calc(100% - 48px));margin:0 auto;display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:32px}
+.site-footer h2,.site-footer h3{margin:0 0 12px;color:#fff;font-size:1rem;letter-spacing:0}
+.site-footer p,.site-footer a{color:#c1d1df;font-size:.88rem;line-height:1.8}
+.site-footer a{text-decoration:none}.site-footer a:hover{color:#fff;text-decoration:underline}
+.site-footer-links{display:grid;gap:5px}
+.site-footer-bottom{width:min(1160px,calc(100% - 48px));margin:28px auto 0;padding-top:16px;border-top:1px solid rgba(214,226,238,.18);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;color:#aebfd0;font-size:.78rem}
+@media(max-width:720px){.site-footer-inner{grid-template-columns:1fr;gap:22px}.site-footer-bottom{width:calc(100% - 32px)}}
+@media(prefers-reduced-motion:reduce){.hero:after{animation:none}}
