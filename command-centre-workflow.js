@@ -34,8 +34,8 @@
   }
   function positions() {
     return [
-      {x:50,y:7}, {x:12,y:33}, {x:31,y:33}, {x:50,y:33}, {x:69,y:33},
-      {x:88,y:33}, {x:22,y:72}, {x:50,y:72}, {x:78,y:72}
+      {x:50,y:7}, {x:14,y:27}, {x:38,y:27}, {x:62,y:27}, {x:86,y:27},
+      {x:14,y:43}, {x:38,y:43}, {x:62,y:43}, {x:86,y:43}
     ];
   }
   function render() {
@@ -89,10 +89,10 @@
         '<div class="cc-workflow-heading"><div><span class="cc-workflow-eyebrow">LIVE SYSTEM MAP</span><h2 id="ccWorkflowTitle">VJCT AI orchestration</h2><p>Coordinator connections and specialist status from the live database.</p></div><div class="cc-workflow-actions"><button type="button" class="cc-button cc-primary" data-action="run-all">Run all 8 agents</button><button type="button" class="cc-workflow-refresh" data-flow-refresh>Refresh status</button></div></div>'+
         '<div class="cc-workflow-stats"><span><i class="cc-stat-dot is-running"></i><strong>'+active+'</strong> Running</span><span><i class="cc-stat-dot is-complete"></i><strong>'+done+'</strong> Completed</span><span><i class="cc-stat-dot is-failed"></i><strong>'+failed+'</strong> Failed</span><span><i class="cc-stat-dot is-idle"></i><strong>'+rows.length+'</strong> Specialists</span><span class="cc-workflow-live-note">Auto-refresh · 20 seconds</span></div>'+
         '<div class="cc-flow-stage"><div class="cc-flow-grid" aria-hidden="true"></div><svg class="cc-flow-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">'+links+'</svg>'+
-          '<div class="cc-flow-online"><strong>'+rows.filter(row=>row.enabled).length+' SPECIALIST AGENTS</strong><span>VJCT AI TEAM · LIVE DATABASE STATUS</span></div>'+
+          '<div class="cc-flow-online"><strong>'+rows.filter(row=>row.enabled).length+' SPECIALIST AGENTS ENABLED</strong><span>VJCT AI TEAM · LIVE DATABASE STATUS</span></div>'+
           '<div class="cc-flow-coordinator '+statusClass(coordinatorStatus)+'"><span class="cc-flow-coordinator-mark">VJ</span><span><strong>VJCT AI Coordinator</strong><small>Orchestration layer · '+esc(statusLabel(coordinatorStatus))+'</small></span><span class="cc-flow-core-pulse"></span></div>'+nodes+
           '<div class="cc-flow-toolband"><span>SHARED RESEARCH & BUSINESS CONTEXT</span><div><b>Opportunity data</b><b>Agent execution history</b><b>Verified findings</b><b>Approval boundaries</b></div></div>'+
-          '<div class="cc-flow-workspace"><span class="cc-flow-workspace-mark">VJ</span><span><strong>VJCT AI WORKSPACE</strong><small>Shared orchestration · research · reporting · review</small></span><span class="cc-flow-workspace-live">CONNECTED</span></div>'+
+          '<div class="cc-flow-workspace"><span class="cc-flow-workspace-mark">VJ</span><span><strong>VJCT AI WORKSPACE</strong><small>Shared orchestration · research · reporting · review</small></span><span class="cc-flow-workspace-live">ACTIVE WORKSPACE</span></div>'+
           '<div class="cc-flow-departments">'+groups.map(group=>'<section class="cc-flow-department"><header><strong>'+esc(group.title)+'</strong><small>'+esc(group.subtitle)+'</small></header><div>'+group.ids.map(id=>{const agent=rows.find(row=>row.id===id);return agent?'<button type="button" class="cc-flow-dept-agent '+statusClass(agent.status)+(selected===agent.id?' is-selected':'')+'" data-flow-agent="'+agent.id+'"><span>'+esc(agent.short)+'</span><i class="cc-stat-dot '+statusClass(agent.status)+'"></i></button>':'';}).join('')+'</div></section>').join('')+'</div>'+
         '</div>'+
         '<div class="cc-flow-numerics"><article><small>EXECUTIONS IN LATEST 100</small><strong>'+recentRuns+'</strong><span>'+completedRuns+' completed</span></article><article><small>ITEMS FOUND</small><strong>'+foundTotal.toLocaleString('en-GB')+'</strong><span>Across retrieved executions</span></article><article><small>ITEMS VERIFIED</small><strong>'+verifiedTotal.toLocaleString('en-GB')+'</strong><span>Recorded verification count</span></article><article><small>REPORTED ERRORS</small><strong>'+errorTotal.toLocaleString('en-GB')+'</strong><span>Across retrieved executions</span></article></div>'+
