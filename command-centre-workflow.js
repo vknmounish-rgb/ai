@@ -75,7 +75,7 @@
           '<div class="cc-flow-coordinator"><span class="cc-flow-coordinator-mark">VJ</span><span><strong>VJCT AI Coordinator</strong><small>Orchestration layer</small></span><span class="cc-flow-core-pulse"></span></div>'+nodes+
         '</div>'+
         '<div class="cc-flow-detail"><div><span class="cc-flow-detail-kicker">SELECTED SPECIALIST</span><h3>'+esc(selectedAgent.name)+'</h3><p>'+esc(selectedAgent.detail)+'</p><div class="cc-flow-detail-meta"><span class="cc-status-pill '+statusClass(selectedAgent.status)+'">'+esc(statusLabel(selectedAgent.status))+'</span><span>Last execution: '+esc(selectedAgent.lastRun ? new Date(selectedAgent.lastRun).toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/London'}) : 'Not recorded')+'</span><span>Latest result: '+esc(selectedAgent.lastResult)+'</span></div></div><button type="button" class="cc-button cc-primary cc-flow-run" data-action="run:'+selectedAgent.id+'" '+(selectedAgent.enabled?'':'disabled')+'>Run specialist</button></div>'+
-        '<p class="cc-flow-footnote">Connections show the Coordinator's routing structure. Animated activity is shown only for agents the database reports as running; no simulated task traffic is displayed.</p>'+
+        '<p class="cc-flow-footnote">Connections show the Coordinator&#39;s routing structure. Animated activity is shown only for agents the database reports as running; no simulated task traffic is displayed.</p>'+
       '</section>';
   }
   async function refresh() {
