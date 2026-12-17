@@ -2,14 +2,14 @@
   'use strict';
   const ADMIN_EMAIL = 'vjcloudtech@vjct.co.uk';
   const AGENTS = [
-    { id:'VJCT-AGENT-001', name:'UK Government Tender Intelligence', short:'UK Tenders', detail:'Find a Tender, Contracts Finder, eligibility checks and bid / no-bid research.' },
-    { id:'VJCT-AGENT-002', name:'Global Business Opportunities', short:'Global', detail:'International procurement, partner research and delivery opportunities.' },
-    { id:'VJCT-AGENT-003', name:'Microsoft Solutions', short:'Microsoft', detail:'Azure, Microsoft 365, Power Platform, Power BI and licensing opportunities.' },
-    { id:'VJCT-AGENT-004', name:'SAP Enterprise Solutions', short:'SAP', detail:'SAP SuccessFactors, payroll, BTP, integrations, security and support.' },
-    { id:'VJCT-AGENT-005', name:'Enterprise AI Solutions', short:'Enterprise AI', detail:'AI automation, governance, compliance, security and pilot projects.' },
-    { id:'VJCT-AGENT-006', name:'Sales Development', short:'Sales', detail:'Target-account research, lead qualification and outreach drafts.' },
-    { id:'VJCT-AGENT-007', name:'Sales and Marketing', short:'Marketing', detail:'Market research, competitor analysis and content drafts.' },
-    { id:'VJCT-AGENT-008', name:'Email and Business Communications', short:'Email', detail:'Business communications research and draft preparation. Mailbox access remains separately authorised.' }
+    { id:'AGENT-001', name:'UK Government Tender Intelligence', short:'UK Tenders', detail:'Find a Tender, Contracts Finder, eligibility checks and bid / no-bid research.' },
+    { id:'AGENT-002', name:'Global Business Opportunities', short:'Global', detail:'International procurement, partner research and delivery opportunities.' },
+    { id:'AGENT-003', name:'Microsoft Solutions', short:'Microsoft', detail:'Azure, Microsoft 365, Power Platform, Power BI and licensing opportunities.' },
+    { id:'AGENT-004', name:'SAP Enterprise Solutions', short:'SAP', detail:'SAP SuccessFactors, payroll, BTP, integrations, security and support.' },
+    { id:'AGENT-005', name:'Enterprise AI Solutions', short:'Enterprise AI', detail:'AI automation, governance, compliance, security and pilot projects.' },
+    { id:'AGENT-006', name:'Sales Development', short:'Sales', detail:'Target-account research, lead qualification and outreach drafts.' },
+    { id:'AGENT-007', name:'Sales and Marketing', short:'Marketing', detail:'Market research, competitor analysis and content drafts.' },
+    { id:'AGENT-008', name:'Email and Business Communications', short:'Email', detail:'Business communications research and draft preparation. Mailbox access remains separately authorised.' }
   ];
   const mount = document.getElementById('ccWorkflowMount');
   if (!mount) return;
@@ -57,6 +57,16 @@
     const failed = rows.filter(row => ['failed','error'].includes(String(row.status).toLowerCase())).length;
     const coordinatorRun = latestExecution('VJCT-ORCHESTRATOR-001');
     const coordinatorStatus = coordinatorRun?.status || 'not reported';
+    const recentRuns = executionRows.length;
+    const foundTotal = executionRows.reduce((sum,row)=>sum+(Number(row.items_found)||0),0);
+    const verifiedTotal = executionRows.reduce((sum,row)=>sum+(Number(row.items_verified)||0),0);
+    const errorTotal = executionRows.reduce((sum,row)=>sum+(Number(row.error_count)||0),0);
+    const completedRuns = executionRows.filter(row=>['completed','success'].includes(String(row.status||'').toLowerCase())).length;
+    const groups = [
+      {title:'Research & opportunity intelligence',subtitle:'Procurement, markets and sales pipeline',ids:['AGENT-001','AGENT-002','AGENT-006']},
+      {title:'Enterprise technology solutions',subtitle:'Microsoft, SAP and enterprise AI',ids:['AGENT-003','AGENT-004','AGENT-005']},
+      {title:'Growth & business communications',subtitle:'Marketing and approved communications',ids:['AGENT-007','AGENT-008']}
+    ];
     const points = positions();
     const selectedAgent = rows.find(row => row.id === selected) || rows[0];
     const coord = {x:50,y:7};
@@ -79,8 +89,13 @@
         '<div class="cc-workflow-heading"><div><span class="cc-workflow-eyebrow">LIVE SYSTEM MAP</span><h2 id="ccWorkflowTitle">VJCT AI orchestration</h2><p>Coordinator connections and specialist status from the live database.</p></div><div class="cc-workflow-actions"><button type="button" class="cc-button cc-primary" data-action="run-all">Run all 8 agents</button><button type="button" class="cc-workflow-refresh" data-flow-refresh>Refresh status</button></div></div>'+
         '<div class="cc-workflow-stats"><span><i class="cc-stat-dot is-running"></i><strong>'+active+'</strong> Running</span><span><i class="cc-stat-dot is-complete"></i><strong>'+done+'</strong> Completed</span><span><i class="cc-stat-dot is-failed"></i><strong>'+failed+'</strong> Failed</span><span><i class="cc-stat-dot is-idle"></i><strong>'+rows.length+'</strong> Specialists</span><span class="cc-workflow-live-note">Auto-refresh · 20 seconds</span></div>'+
         '<div class="cc-flow-stage"><div class="cc-flow-grid" aria-hidden="true"></div><svg class="cc-flow-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">'+links+'</svg>'+
-          '<div class="cc-flow-coordinator '+statusClass(coordinatorStatus)+'"><span class="cc-flow-coordinator-mark">VJ</span><span><strong>VJCT AI Coordinator</strong><small>Coordinator · '+esc(statusLabel(coordinatorStatus))+'</small></span><span class="cc-flow-core-pulse"></span></div>'+nodes+
+          '<div class="cc-flow-online"><strong>'+rows.filter(row=>row.enabled).length+' SPECIALIST AGENTS</strong><span>VJCT AI TEAM · LIVE DATABASE STATUS</span></div>'+
+          '<div class="cc-flow-coordinator '+statusClass(coordinatorStatus)+'"><span class="cc-flow-coordinator-mark">VJ</span><span><strong>VJCT AI Coordinator</strong><small>Orchestration layer · '+esc(statusLabel(coordinatorStatus))+'</small></span><span class="cc-flow-core-pulse"></span></div>'+nodes+
+          '<div class="cc-flow-toolband"><span>SHARED RESEARCH & BUSINESS CONTEXT</span><div><b>Opportunity data</b><b>Agent execution history</b><b>Verified findings</b><b>Approval boundaries</b></div></div>'+
+          '<div class="cc-flow-workspace"><span class="cc-flow-workspace-mark">VJ</span><span><strong>VJCT AI WORKSPACE</strong><small>Shared orchestration · research · reporting · review</small></span><span class="cc-flow-workspace-live">CONNECTED</span></div>'+
+          '<div class="cc-flow-departments">'+groups.map(group=>'<section class="cc-flow-department"><header><strong>'+esc(group.title)+'</strong><small>'+esc(group.subtitle)+'</small></header><div>'+group.ids.map(id=>{const agent=rows.find(row=>row.id===id);return agent?'<button type="button" class="cc-flow-dept-agent '+statusClass(agent.status)+(selected===agent.id?' is-selected':'')+'" data-flow-agent="'+agent.id+'"><span>'+esc(agent.short)+'</span><i class="cc-stat-dot '+statusClass(agent.status)+'"></i></button>':'';}).join('')+'</div></section>').join('')+'</div>'+
         '</div>'+
+        '<div class="cc-flow-numerics"><article><small>EXECUTIONS IN LATEST 100</small><strong>'+recentRuns+'</strong><span>'+completedRuns+' completed</span></article><article><small>ITEMS FOUND</small><strong>'+foundTotal.toLocaleString('en-GB')+'</strong><span>Across retrieved executions</span></article><article><small>ITEMS VERIFIED</small><strong>'+verifiedTotal.toLocaleString('en-GB')+'</strong><span>Recorded verification count</span></article><article><small>REPORTED ERRORS</small><strong>'+errorTotal.toLocaleString('en-GB')+'</strong><span>Across retrieved executions</span></article></div>'+
         '<div class="cc-flow-detail"><div><span class="cc-flow-detail-kicker">SELECTED SPECIALIST</span><h3>'+esc(selectedAgent.name)+'</h3><p>'+esc(selectedAgent.detail)+'</p><div class="cc-flow-detail-meta"><span class="cc-status-pill '+statusClass(selectedAgent.status)+'">'+esc(statusLabel(selectedAgent.status))+'</span><span>Last execution: '+esc(selectedAgent.lastRun ? new Date(selectedAgent.lastRun).toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/London'}) : 'Not recorded')+'</span><span>Latest result: '+esc(selectedAgent.lastResult)+'</span></div></div><button type="button" class="cc-button cc-primary cc-flow-run" data-action="run:'+selectedAgent.id+'" '+(selectedAgent.enabled?'':'disabled')+'>Run specialist</button></div>'+
         '<p class="cc-flow-footnote">Connections show the Coordinator&#39;s routing structure. Node states use the latest saved execution plus agent configuration. Animated activity is shown only for live running states; no simulated task traffic is displayed.</p>'+
       '</section>';
@@ -90,7 +105,7 @@
     if (!db) return;
     const [{data: agents, error: agentError},{data: executions, error: executionError}] = await Promise.all([
       db.from('agents').select('agent_id,status,enabled,last_execution_at'),
-      db.from('agent_executions').select('agent_id,status,created_at,summary').order('created_at',{ascending:false}).limit(100)
+      db.from('agent_executions').select('agent_id,status,trigger_type,started_at,completed_at,created_at,items_found,items_verified,error_count,summary').order('created_at',{ascending:false}).limit(100)
     ]);
     if (agentError) throw agentError;
     if (executionError) throw executionError;
