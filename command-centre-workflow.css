@@ -127,3 +127,18 @@
 .cc-flow-numerics article{border-radius:10px;background:#fff;box-shadow:none}
 .cc-flow-numerics strong{font-size:1.25rem}
 .cc-flow-dept-agent:hover{transform:none;box-shadow:0 2px 7px rgba(22,65,105,.07)}
+
+/* Workflow transitions and truthful live activity cues */
+.cc-workflow-panel{transition:border-color .22s ease,box-shadow .22s ease}
+.cc-mini-spinner{display:inline-block;width:11px;height:11px;margin-right:6px;border:2px solid #c9d8e7;border-top-color:#315d84;border-radius:50%;vertical-align:-2px;animation:ccMiniSpin .7s linear infinite}
+@keyframes ccMiniSpin{to{transform:rotate(360deg)}}
+.cc-flow-node{animation:ccNodeArrive .36s cubic-bezier(.2,.75,.25,1) both}
+@keyframes ccNodeArrive{from{opacity:0;transform:translate(-50%,-45%) translateZ(10px)}to{opacity:1;transform:translate(-50%,-50%) translateZ(16px)}}
+.cc-flow-node.is-running{box-shadow:0 0 0 3px #e7a64b20,0 10px 22px #163b641b}
+.cc-flow-node.is-running:after{content:"";position:absolute;inset:-4px;border:1px solid #dca052;border-radius:15px;pointer-events:none;animation:ccNodeRing 1.8s ease-out infinite}
+@keyframes ccNodeRing{0%{opacity:.7;transform:scale(.98)}100%{opacity:0;transform:scale(1.12)}}
+.cc-flow-link.is-active{stroke-dasharray:1.6 1.1;animation:ccFlowDash .9s linear infinite}
+.cc-flow-coordinator.is-running{box-shadow:0 0 0 4px #e2a24e20,0 12px 25px #173d632b}
+.cc-flow-department,.cc-flow-numerics article{transition:transform .2s ease,border-color .2s ease,box-shadow .2s ease}
+.cc-flow-department:hover,.cc-flow-numerics article:hover{transform:translateY(-2px);border-color:#c0d3e6}
+@media(prefers-reduced-motion:reduce){.cc-mini-spinner,.cc-flow-node,.cc-flow-node.is-running:after{animation:none!important}.cc-flow-department,.cc-flow-numerics article{transition:none!important}}
