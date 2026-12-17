@@ -178,26 +178,23 @@ Deno.serve(async (req: Request) => {
   const schedulerSecret = req.headers.get("x-vjct-cron-secret");
 
   if (schedulerSecret) {
-    let serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
-    if (!serviceRoleKey) {
-      try { serviceRoleKey = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}").default || ""; } catch { /* No new secret key configured. */ }
-    }
-    if (!serviceRoleKey) return json({ error: "Scheduled agent execution is not configured: Supabase server secret key is missing." }, 503);
+    const anonKey = Deno.env.get("SUPABASE_ANON_KEY") || "";
+    if (!anonKey) return json({ error: "Scheduler validation is not configured: SUPABASE_ANON_KEY is missing." }, 503);
     try {
-      const validationHeaders: Record<string, string> = {
-        apikey: serviceRoleKey,
-        "Content-Type": "application/json",
-      };
-      if (!serviceRoleKey.startsWith("sb_secret_")) validationHeaders.Authorization = "Bearer " + serviceRoleKey;
       const validation = await fetch(url + "/rest/v1/rpc/validate_vjct_scheduler_secret", {
         method: "POST",
-        headers: validationHeaders,
+        headers: { apikey: anonKey, Authorization: "Bearer " + anonKey, "Content-Type": "application/json" },
         body: JSON.stringify({ p_candidate: schedulerSecret }),
       });
       if (!validation.ok || await validation.json() !== true) return json({ error: "Invalid scheduler authorisation" }, 401);
     } catch {
       return json({ error: "Scheduler authorisation could not be verified" }, 401);
     }
+    let serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+    if (!serviceRoleKey) {
+      try { serviceRoleKey = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}").default || ""; } catch { /* No new secret key configured. */ }
+    }
+    if (!serviceRoleKey) return json({ error: "Scheduled agent execution is not configured: Supabase server secret key is missing." }, 503);
     scheduled = true;
     restKey = serviceRoleKey;
     restToken = serviceRoleKey.startsWith("sb_secret_") ? "" : serviceRoleKey;
