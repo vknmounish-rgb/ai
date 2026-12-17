@@ -56,6 +56,17 @@ function collectUrls(value: string, provider: string): Array<{url:string;title:s
   return found;
 }
 
+function enrichCitations(text: string, citations: Array<{url:string;title:string}>): Array<{url:string;title:string;description?:string;action_taken?:string}> {
+  const lines = text.split(/\\r?\\n/);
+  return citations.map(citation => {
+    const line = lines.find(item => item.includes(citation.url));
+    if (!line) return citation;
+    const evidence = line.match(/(?:Evidence|What it supports|Source information)\\s*:\\s*(.*?)(?=\\s*(?:—|–|\\|)\\s*(?:How used|Use|How the agent used it)\\s*:|$)/i)?.[1]?.trim();
+    const action = line.match(/(?:How used|Use|How the agent used it)\\s*:\\s*(.*)$/i)?.[1]?.trim();
+    return { ...citation, ...(evidence ? { description:evidence } : {}), ...(action ? { action_taken:action } : {}) };
+  });
+}
+
 async function runGeminiResearch(prompt: string): Promise<{text:string;citations:Array<{url:string;title:string}>;model:string}> {
   const apiKey = Deno.env.get("GEMINI_API_KEY") || "";
   if (!apiKey) throw new Error("GEMINI_API_KEY is not configured.");
@@ -235,7 +246,7 @@ Deno.serve(async (req: Request) => {
       "Perform fresh web research now. Prioritise current, source-backed opportunities and changes. For each finding provide title, organisation/buyer, country, published/updated date if available, deadline if applicable, value if stated, fit to VJCT, eligibility gaps, risks and direct source URLs.",
       "Separate VERIFIED FACTS, ANALYST ASSESSMENT and UNVERIFIED / NEEDS CHECKING. Never invent deadlines, values, source references or eligibility. Say explicitly when you find no suitable current opportunities.",
       "For procurement, do not give a definitive BID recommendation without tender documents and evidence of VJCT eligibility; use NEEDS REVIEW when evidence is incomplete.",
-      "Output a concise management report with sections: Executive summary; Top findings (maximum 8); Risks and missing evidence; Recommended internal follow-ups; Sources. This is research only: do not contact organisations, send messages, submit bids, publish content or make commitments.",
+      "Output a concise management report with sections: Executive summary; Top findings (maximum 8); Risks and missing evidence; Recommended internal follow-ups; Sources. In Sources, write one bullet per source in this exact pattern: [Source title](https://full-source-url) — Evidence: one sentence stating what the source supports — How used: one sentence stating exactly how this source informed a finding or check. Never invent source details or claim a page was reviewed if it was not. This is research only: do not contact organisations, send messages, submit bids, publish content or make commitments.",
       agent.domains?.length ? "Prefer authoritative evidence from these domains where relevant: " + agent.domains.join(", ") : "",
       "Agent brief: " + agent.brief,
       "Research date: " + new Date().toISOString(),
@@ -260,7 +271,7 @@ Deno.serve(async (req: Request) => {
     }
     if (!research) throw new Error("All configured AI providers failed. " + providerErrors.join(" | "));
     const text = research.text;
-    const citations = research.citations;
+    const citations = enrichCitations(text, research.citations);
     const result = { model: research.model };
 
     const finishedAt = new Date().toISOString();
