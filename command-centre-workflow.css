@@ -1,6 +1,6 @@
 #ccWorkflowMount{margin:0 0 18px}
 .cc-workflow-panel{position:relative;overflow:hidden;padding:22px;border:1px solid #d9e5f2;border-radius:20px;background:linear-gradient(145deg,#fff 0%,#f3f8fe 100%);box-shadow:0 12px 34px #163b6410}
-.cc-workflow-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+.cc-workflow-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}.cc-workflow-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.cc-workflow-actions .cc-button{min-height:36px!important;padding:8px 12px!important;font-size:.66rem!important;white-space:nowrap}
 .cc-workflow-eyebrow,.cc-flow-detail-kicker{color:#6d8aaa;font-size:.62rem;font-weight:850;letter-spacing:.14em}
 .cc-workflow-heading h2{margin:7px 0 5px;color:#153858;font-size:1.2rem;letter-spacing:-.025em}
 .cc-workflow-heading p{margin:0;color:#74879b;font-size:.74rem;line-height:1.55}
@@ -21,7 +21,7 @@
 @keyframes ccFlowDash{to{stroke-dashoffset:-7}}
 .cc-flow-coordinator{position:absolute;left:50%;top:7%;z-index:2;display:flex;align-items:center;gap:10px;min-width:210px;padding:10px 14px;border:1px solid #8eaccb;border-radius:13px;background:linear-gradient(145deg,#214d77,#153a60);color:#fff;box-shadow:0 12px 25px #173d632b;transform:translateX(-50%) translateZ(28px)}
 .cc-flow-coordinator-mark{display:grid;place-items:center;width:34px;height:34px;border:1px solid #ffffff55;border-radius:10px;background:#ffffff19;font-size:.76rem;font-weight:900}
-.cc-flow-coordinator strong,.cc-flow-coordinator small{display:block}.cc-flow-coordinator strong{font-size:.73rem}.cc-flow-coordinator small{margin-top:3px;color:#c9dcf0;font-size:.59rem}
+.cc-flow-coordinator.is-failed{border-color:#c96b72}.cc-flow-coordinator.is-paused{opacity:.78}.cc-flow-coordinator.is-running .cc-flow-core-pulse{background:#e1a04d;box-shadow:0 0 0 5px #e1a04d30;animation:ccNodePulse 1.5s ease-in-out infinite}.cc-flow-coordinator.is-failed .cc-flow-core-pulse{background:#e18a91;box-shadow:0 0 0 4px #e18a9120}.cc-flow-coordinator strong,.cc-flow-coordinator small{display:block}.cc-flow-coordinator strong{font-size:.73rem}.cc-flow-coordinator small{margin-top:3px;color:#c9dcf0;font-size:.59rem}
 .cc-flow-core-pulse{width:7px;height:7px;margin-left:auto;border-radius:50%;background:#7ed0ad;box-shadow:0 0 0 4px #7ed0ad20}
 .cc-flow-node{position:absolute;left:var(--node-x);top:var(--node-y);z-index:2;display:flex;align-items:center;gap:8px;width:clamp(126px,18%,174px);min-height:55px;padding:8px 9px;border:1px solid #d2dfed;border-radius:12px;background:#ffffffed;color:#254563;text-align:left;box-shadow:0 9px 18px #163b6415;transform:translate(-50%,-50%) translateZ(16px);transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease;cursor:pointer}
 .cc-flow-node:hover,.cc-flow-node.is-selected{z-index:3;border-color:#4f80ad;box-shadow:0 13px 25px #163b6424;transform:translate(-50%,-50%) translateZ(36px)}
@@ -41,5 +41,5 @@
 .cc-flow-footnote{margin:11px 1px 0;color:#8a9aae;font-size:.6rem;line-height:1.5}
 .cc-flow-error{color:#a64d56;font-size:.75rem}
 @media(max-width:720px){.cc-workflow-panel{padding:16px}.cc-flow-stage{min-height:450px}.cc-flow-node{width:clamp(110px,29%,145px);min-height:52px;padding:7px}.cc-flow-node-copy strong{font-size:.57rem}.cc-flow-node-copy small{font-size:.52rem}.cc-flow-node-icon{width:25px;height:25px}.cc-flow-coordinator{min-width:190px}.cc-flow-detail{align-items:flex-start;flex-direction:column}.cc-flow-run{width:100%}}
-@media(max-width:420px){.cc-flow-stage{min-height:470px}.cc-flow-node{width:31%;gap:5px}.cc-flow-node-copy strong{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.25}.cc-flow-node-icon{width:22px;height:22px}.cc-workflow-heading{flex-direction:column}.cc-workflow-refresh{align-self:flex-start}}
+@media(max-width:420px){.cc-workflow-actions{width:100%}.cc-workflow-actions .cc-button,.cc-workflow-refresh{flex:1}.cc-flow-stage{min-height:470px}.cc-flow-node{width:31%;gap:5px}.cc-flow-node-copy strong{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.25}.cc-flow-node-icon{width:22px;height:22px}.cc-workflow-heading{flex-direction:column}.cc-workflow-refresh{align-self:flex-start}}
 @media(prefers-reduced-motion:reduce){.cc-flow-link.is-active,.cc-flow-node.is-running .cc-flow-node-light{animation:none}.cc-flow-node{transition:none}}
