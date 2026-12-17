@@ -56,8 +56,8 @@
     const links = points.slice(1).map((p,i) => {
       const agent = rows[i];
       const running = String(agent.status).toLowerCase() === 'running';
-      const y1 = 15, y2 = 33;
-      return '<path class="cc-flow-link '+(running?'is-active':'')+'" d="M 50 '+y1+' C 50 23, '+p.x+' 22, '+p.x+' '+y2+'"></path>';
+      const y1 = 15, mid = Math.round((y1 + p.y) / 2);
+      return '<path class="cc-flow-link '+(running?'is-active':'')+'" d="M 50 '+y1+' C 50 '+mid+', '+p.x+' '+mid+', '+p.x+' '+p.y+'"></path>';
     }).join('');
     const nodes = rows.map((agent,i) => {
       const p = points[i+1];
