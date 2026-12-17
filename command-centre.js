@@ -269,6 +269,7 @@
   if(error)throw error;
   await refresh();
  }
+ document.addEventListener('change',e=>{const input=e.target.closest('[data-task-done]');if(!input)return;const id=input.dataset.taskDone;checklist=checklist.map(t=>t.id===id?{...t,status:input.checked?'done':'in_progress'}:t);saveChecklist();render();});
  document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-action]');if(!b)return;
   const action=b.dataset.action;
