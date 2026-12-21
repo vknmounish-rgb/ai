@@ -129,7 +129,13 @@
   try{
    const tables=['agents','agent_executions','opportunities','approval_requests','sales_leads','email_records','reports','agent_logs','marketing_campaigns','notifications','integrations','scheduled_jobs'];
    const results=await Promise.all(tables.map(t=>query(t,t==='agents'?'agent_id.asc':t==='opportunities'?'deadline_at.asc':t==='reports'?'generated_at.desc':'created_at.desc')));
-   tables.forEach((t,i)=>data[t]=results[i]);
+   const stateKeyByTable={
+    agents:'agents',agent_executions:'executions',opportunities:'opportunities',
+    approval_requests:'approvals',sales_leads:'leads',email_records:'emails',
+    reports:'reports',agent_logs:'logs',marketing_campaigns:'campaigns',
+    notifications:'notifications',integrations:'integrations',scheduled_jobs:'jobs'
+   };
+   tables.forEach((table,i)=>{data[stateKeyByTable[table]]=results[i];});
   }finally{
    loadingData=false;$('ccViews')?.removeAttribute('aria-busy');render();
   }
