@@ -58,11 +58,22 @@ async function readProviderError(response: Response, provider: string): Promise<
 
 function collectUrls(value: string, provider: string): Array<{url:string;title:string}> {
   const found: Array<{url:string;title:string}> = [];
-  const matches = value.match(/https?:\/\/[^\s<>)\]"']+/g) || [];
-  for (const url of matches) {
-    const clean = url.replace(/[.,;:!?]+$/, "");
-    if (!found.some(item => item.url === clean)) found.push({ url: clean, title: provider + " source" });
+  const add = (candidate: string, title?: string) => {
+    const clean = String(candidate || "").replace(/[.,;:!?]+$/, "").replace(/[)\]}>]+$/, "");
+    if (!/^https:\/\//i.test(clean)) return;
+    // Search-engine result pages are not evidence links; keep direct source pages instead.
+    if (/(?:exa\.ai\/search|google\.[^/]+\/search|bing\.com\/search|search\.brave\.com|duckduckgo\.com\/\?q=)/i.test(clean)) return;
+    if (!found.some(item => item.url === clean)) {
+      found.push({ url: clean, title: String(title || provider + " source").trim().slice(0,180) });
+    }
+  };
+  // Preserve descriptive labels when the provider returns Markdown links.
+  for (const match of value.matchAll(/\[([^\]]{2,180})\]\((https?:\/\/[^)\s]+)\)/g)) {
+    add(match[2], match[1]);
   }
+  // Also recover direct URLs from tool output when no Markdown label is available.
+  const matches = value.match(/https?:\/\/[^\s<>)\]"']+/g) || [];
+  for (const url of matches) add(url);
   return found;
 }
 
