@@ -379,7 +379,22 @@
  });
  function buildNavigation(){
   const tabBar=document.querySelector('.cc-tabs');
-  if(tabBar&&!tabBar.querySelector('[data-view="tasks"]')){const taskTab=document.createElement('button');taskTab.type='button';taskTab.className='cc-tab';taskTab.dataset.view='tasks';taskTab.textContent='Action Checklist';tabBar.appendChild(taskTab);}
+  if(tabBar){
+   // Expose every implemented workspace view. Previously only Overview, Agents and
+   // Reports were visible, leaving Settings & Integrations (including Zoho setup)
+   // inaccessible from the website UI.
+   VIEWS.forEach(([view,label])=>{
+    let tab=tabBar.querySelector('[data-view="'+view+'"]');
+    if(!tab){
+     tab=document.createElement('button');
+     tab.type='button';
+     tab.className='cc-tab';
+     tab.dataset.view=view;
+     tab.textContent=label==='Settings and Integrations'?'Settings & Integrations':label;
+     tabBar.appendChild(tab);
+    }
+   });
+  }
   document.querySelectorAll('.cc-tab').forEach(button=>button.addEventListener('click',()=>setView(button.dataset.view)));
   const signOut=$('ccSignOut');
   if(signOut)signOut.addEventListener('click',async()=>{await window.VJSecureAuth.signOut();window.location.replace('login.html');});
