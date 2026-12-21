@@ -233,8 +233,9 @@ Deno.serve(async (req: Request) => {
   }
   let body: Record<string, unknown>;
   try { body = await req.json(); } catch { return json({ error: "Invalid request" }, 400); }
-  if (body.action !== "run" || typeof body.agent_id !== "string" || !AGENTS[body.agent_id]) return json({ error: "Unknown agent or action" }, 400);
-  const agentId = body.agent_id;
+  if (body.action !== "run" || typeof body.agent_id !== "string") return json({ error: "Unknown agent or action" }, 400);
+  const agentId = normaliseAgentId(body.agent_id);
+  if (!AGENTS[agentId]) return json({ error: "Unknown agent or action" }, 400);
   const agent = AGENTS[agentId];
   // Respect the agent's enabled flag for scheduled runs. Manual Director runs remain available.
   if (scheduled) {
@@ -271,7 +272,7 @@ Deno.serve(async (req: Request) => {
     if (Deno.env.get("GEMINI_API_KEY")) providers.push({ name: "Gemini", run: () => runGeminiResearch(prompt) });
     if (Deno.env.get("GROQ_API_KEY")) providers.push({ name: "Groq", run: () => runGroqResearch(prompt) });
     if (Deno.env.get("OPENAI_API_KEY")) providers.push({ name: "OpenAI", run: () => runOpenAIResearch(prompt, agent.domains) });
-    if (!providers.length) throw new Error("No AI provider keys are configured. Add GEMINI_API_KEY and/or GROQ_API_KEY.");
+    if (!providers.length) throw new Error("No AI provider keys are configured. Add GEMINI_API_KEY, GROQ_API_KEY and/or OPENAI_API_KEY.");
     for (const provider of providers) {
       try {
         research = await provider.run();
@@ -283,7 +284,9 @@ Deno.serve(async (req: Request) => {
       }
     }
     if (!research) throw new Error("All configured AI providers failed. " + providerErrors.join(" | "));
-    const text = research.text;
+    const structuredResult = parseStructuredData(research.text);
+    const structured = structuredResult.data || {};
+    const text = structuredResult.cleanText;
     const citations = enrichCitations(text, research.citations);
     const result = { model: research.model };
 
