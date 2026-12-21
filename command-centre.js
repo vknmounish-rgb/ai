@@ -205,14 +205,16 @@
   return heading('Agent Activity Logs','Execution history and system events from the backend.')+(data.executions.length?'<div class="cc-report-list">'+data.executions.map(e=>'<article class="cc-report"><div><strong>'+esc(e.agent_id)+' · '+esc(e.status)+'</strong><small>'+esc(e.trigger_type)+' · '+date(e.created_at)+'</small><p>'+esc(e.summary||'No summary')+'</p></div></article>').join('')+'</div>':empty('No execution history is available.'));
  }
  function renderSettings(){
-  const scheduleRows=data.jobs.length?data.jobs.map(job=>'<article class="cc-setting"><span>'+esc(job.job_name||'Scheduled task')+'</span><strong>'+esc(job.cron_expression||'Schedule not recorded')+' · '+esc(job.timezone||'Timezone not recorded')+'</strong><small>'+(job.enabled?'Enabled':'Disabled')+' · Last run: '+date(job.last_run_at)+' · Next run: '+date(job.next_run_at)+' · Last status: '+esc(job.last_status||'Not recorded')+'</small></article>').join(''):empty('No scheduled-job records were returned by the database.');
+  const scheduleRows=data.jobs.length?data.jobs.map(job=>'<article class="cc-setting" data-job-card="'+esc(job.id)+'"><label>Job name<input class="cc-select" data-job-field="job_name" value="'+esc(job.job_name||'')+'"></label><label style="display:block;margin-top:9px">Schedule (cron)<input class="cc-select" data-job-field="cron_expression" value="'+esc(job.cron_expression||'')+'" placeholder="0 8 * * *"></label><label style="display:block;margin-top:9px">Timezone<input class="cc-select" data-job-field="timezone" value="'+esc(job.timezone||'Europe/London')+'"></label><label style="display:flex;align-items:center;gap:9px;margin-top:12px;color:#354960;font-size:.8rem"><input type="checkbox" data-job-field="enabled" '+(job.enabled?'checked':'')+'> Enabled</label><small>Last run: '+date(job.last_run_at)+' · Next run: '+date(job.next_run_at)+' · Last status: '+esc(job.last_status||'Not recorded')+'</small><div style="margin-top:12px">'+button('Save schedule','save-job:'+job.id,'cc-button cc-primary')+'</div></article>').join(''):empty('No scheduled-job records were returned by the database.');
+  const agentRows=data.agents.filter(a=>AGENTS.some(def=>def.id===a.agent_id)).map(agent=>'<article class="cc-setting" data-agent-card="'+esc(agent.agent_id)+'"><strong>'+esc(agent.name)+'</strong><small>'+esc(agent.agent_id)+'</small><label style="display:block;margin-top:9px">Schedule (cron)<input class="cc-select" data-agent-field="schedule_cron" value="'+esc(agent.schedule_cron||'')+'" placeholder="0 8 * * *"></label><label style="display:block;margin-top:9px">Timezone<input class="cc-select" data-agent-field="timezone" value="'+esc(agent.timezone||'Europe/London')+'"></label><label style="display:flex;align-items:center;gap:9px;margin-top:12px;color:#354960;font-size:.8rem"><input type="checkbox" data-agent-field="enabled" '+(agent.enabled?'checked':'')+'> Agent enabled</label><div style="margin-top:12px">'+button('Save agent settings','save-agent:'+agent.agent_id,'cc-button cc-primary')+'</div></article>').join('');
   const zoho=data.integrations.find(item=>item.provider==='zoho_mail');
   const zohoConnected=zoho&&zoho.status==='connected';
-  const zohoCard='<article class="cc-panel" style="margin-top:13px"><div class="cc-panel-heading"><div><h3>Zoho Mail</h3><p>Separate secure OAuth connection for the VJCT website. Inbox access is read-only; outgoing email remains approval-gated.</p></div>'+tag(zohoConnected?'Connected':'Not connected')+'</div>'+(zohoConnected?'<p>Mailbox: '+esc(zoho.configuration?.mailbox||'Authorised Zoho account')+'</p><p>Last checked: '+date(zoho.last_checked_at)+'</p>':'<p>Connect the company mailbox to enable inbox synchronisation and email intelligence.</p><button type="button" class="cc-button cc-primary" data-action="zoho-connect">Connect Zoho Mail ↗</button>')+'</article>';
-  return heading('Settings and Integrations','Only saved database records are shown. API keys and other secrets are never displayed.')+
-   '<div class="cc-kpis">'+kpi('Integration records',data.integrations.length,'Rows returned from the database')+kpi('Scheduled jobs',data.jobs.length,'Saved scheduler records')+'</div>'+
+  const zohoCard='<article class="cc-panel" style="margin-top:13px"><div class="cc-panel-heading"><div><h3>Zoho Mail</h3><p>Secure website OAuth connection. Inbox access is read-only; outgoing email remains approval-gated.</p></div>'+tag(zohoConnected?'Connected':'Not connected')+'</div>'+(zohoConnected?'<p>Mailbox: '+esc(zoho.configuration?.mailbox||'Authorised Zoho account')+'</p><p>Last checked: '+date(zoho.last_checked_at)+'</p>':'<p>Connect the company mailbox to enable inbox synchronisation and email intelligence.</p><button type="button" class="cc-button cc-primary" data-action="zoho-connect">Connect Zoho Mail ↗</button>')+'</article>';
+  return heading('Settings and Integrations','Edit schedules and agent availability here. Changes are saved to the live VJCT database.')+
+   '<div class="cc-kpis">'+kpi('Integration records',data.integrations.length,'Rows returned from the database')+kpi('Scheduled jobs',data.jobs.length,'Editable scheduler records')+'</div>'+
    zohoCard+
-   '<article class="cc-panel" style="margin-top:13px"><div class="cc-panel-heading"><div><h3>Scheduled jobs</h3><p>Actual schedule records returned by Supabase</p></div></div><div class="cc-settings-grid">'+scheduleRows+'</div></article>'+
+   '<article class="cc-panel" style="margin-top:13px"><div class="cc-panel-heading"><div><h3>Scheduled jobs</h3><p>Edit the job name, cron schedule, timezone and enabled status. Example: 0 8 * * * = every day at 08:00.</p></div></div><div class="cc-settings-grid">'+scheduleRows+'</div></article>'+
+   '<article class="cc-panel" style="margin-top:13px"><div class="cc-panel-heading"><div><h3>AI agent settings</h3><p>Control each specialist and its scheduled execution. Manual Run remains separate.</p></div></div><div class="cc-settings-grid">'+(agentRows||empty('No agent records found.'))+'</div></article>'+
    '<article class="cc-panel" style="margin-top:13px"><h3>Company capability evidence</h3>'+empty('No verified company capability evidence has been entered here. Agents must not claim certifications, partner rights, insurance or delivery history without evidence.')+'</article>';
  }
  function render(){
@@ -280,6 +282,25 @@
   const {error}=await client().from('agents').update({enabled,status}).eq('agent_id',id);
   if(error)throw error;
   await refresh();
+ }
+ async function saveJobSettings(id){
+  const card=document.querySelector('[data-job-card="'+CSS.escape(id)+'"]');if(!card)throw new Error('Schedule editor not found.');
+  const value=field=>card.querySelector('[data-job-field="'+field+'"]');
+  const job_name=value('job_name').value.trim(),cron_expression=value('cron_expression').value.trim(),timezone=value('timezone').value.trim(),enabled=value('enabled').checked;
+  if(!job_name||!cron_expression||!timezone)throw new Error('Enter a job name, cron schedule and timezone.');
+  if(!/^(\\*|[0-5]?\\d|\\*\\/[1-9]\\d*)(\\s+(\\*|[01]?\\d|2[0-3]|\\*\\/[1-9]\\d*))(\\s+(\\*|[1-2]?\\d|3[01]|\\*\\/[1-9]\\d*))(\\s+(\\*|[1-9]?\\d|1[0-2]|\\*\\/[1-9]\\d*))(\\s+(\\*|[0-7]|\\*\\/[1-9]\\d*))$/.test(cron_expression))throw new Error('Use a valid five-part cron expression, e.g. 0 8 * * *.');
+  const {error}=await client().from('scheduled_jobs').update({job_name,cron_expression,timezone,enabled,updated_at:new Date().toISOString()}).eq('id',id);
+  if(error)throw error;await refresh();alert('Schedule saved.');
+ }
+ async function saveAgentSettings(id){
+  const card=document.querySelector('[data-agent-card="'+CSS.escape(id)+'"]');if(!card)throw new Error('Agent editor not found.');
+  const value=field=>card.querySelector('[data-agent-field="'+field+'"]');
+  const schedule_cron=value('schedule_cron').value.trim(),timezone=value('timezone').value.trim(),enabled=value('enabled').checked;
+  if(!timezone)throw new Error('Enter a timezone.');
+  if(schedule_cron&&!/^(\\*|[0-5]?\\d|\\*\\/[1-9]\\d*)(\\s+(\\*|[01]?\\d|2[0-3]|\\*\\/[1-9]\\d*))(\\s+(\\*|[1-2]?\\d|3[01]|\\*\\/[1-9]\\d*))(\\s+(\\*|[1-9]?\\d|1[0-2]|\\*\\/[1-9]\\d*))(\\s+(\\*|[0-7]|\\*\\/[1-9]\\d*))$/.test(schedule_cron))throw new Error('Use a valid five-part cron expression, e.g. 0 8 * * *.');
+  const status=enabled?'configured':'paused';
+  const {error}=await client().from('agents').update({schedule_cron:schedule_cron||null,timezone,enabled,status,updated_at:new Date().toISOString()}).eq('agent_id',id);
+  if(error)throw error;await refresh();alert('Agent settings saved.');
  }
  async function approval(id,decision){
   const {data:{user}}=await client().auth.getUser();
@@ -366,6 +387,8 @@
    else if(action==='run-all')await runAllAgents();
    else if(action==='clear-run-status'){runState.results=[];render();}
    else if(action==='zoho-connect')await connectZohoMail();
+   else if(action.startsWith('save-job:'))await saveJobSettings(action.slice(9));
+   else if(action.startsWith('save-agent:'))await saveAgentSettings(action.slice(11));
    else if(action==='zoho-sync'){const result=await syncZohoMail();alert('Zoho inbox sync completed. '+result.synced+' message(s) imported.');}
    else if(action==='export-checklist'){b.disabled=true;const result=await generateDailyTenderChecklist();alert('Excel checklist generated for '+result.date+' with '+result.row_count+' tender(s).');}
    else if(action.startsWith('download-checklist:'))await downloadChecklist(action.slice(19));
