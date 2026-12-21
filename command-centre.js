@@ -19,49 +19,19 @@
   ['marketing','Sales and Marketing'],['email','Business Email Intelligence'],['approvals','Approval Centre'],
   ['reports','Reports and Analytics'],['activity','Agent Activity Logs'],['settings','Settings and Integrations']
  ];
- const data={agents:[],executions:[],opportunities:[],approvals:[],leads:[],emails:[],reports:[],logs:[],campaigns:[],notifications:[],integrations:[],jobs:[]};
+ const data={agents:[],executions:[],opportunities:[],approvals:[],leads:[],emails:[],reports:[],logs:[],campaigns:[],notifications:[],integrations:[],jobs:[],checklistExports:[]};
  let current='overview',busy=false,loadingData=false;
- const TASKS_KEY='vjct-command-centre-checklist-v1';
- let checklist=(()=>{try{return JSON.parse(localStorage.getItem(TASKS_KEY)||'[]')}catch{return []}})();
- function saveChecklist(){try{localStorage.setItem(TASKS_KEY,JSON.stringify(checklist));}catch(e){console.warn('Checklist could not be saved locally',e);}}
- function addChecklistItems(agentId,success){
-  if(!success)return;
-  const related=data.opportunities.filter(o=>o.agent_id===agentId);
-  const report=data.reports.find(r=>r.generated_by_agent===agentId);
-  const citations=Array.isArray(report?.content?.citations)?report.content.citations:[];
-  const validUrl=value=>/^https:\/\//i.test(String(value||''));
-  const candidates=related.filter(o=>validUrl(o.source_url)).slice(0,3).map(o=>({
-   title:o.title||'Review identified opportunity',
-   url:o.source_url,
-   sourceName:o.source_name||'Official source notice',
-   deadline:o.deadline_at||null,
-   foundAt:o.created_at||report?.generated_at||new Date().toISOString()
-  }));
-  if(!candidates.length){
-   const source=citations.find(c=>validUrl(c.url||c.source_url));
-   if(source)candidates.push({
-    title:'Review research report: '+String(report?.title||agentName(agentId)),
-    url:String(source.url||source.source_url),
-    sourceName:String(source.title||source.name||'Research source'),
-    deadline:null,
-    foundAt:report?.generated_at||new Date().toISOString()
-   });
-  }
-  if(!candidates.length)return;
-  const stamp=new Date().toISOString();
-  const existing=new Set(checklist.filter(t=>t.agentId===agentId).map(t=>t.url));
-  const fresh=candidates.filter(c=>!existing.has(c.url)).map((c,i)=>({
-   id:stamp+'-'+agentId+'-'+i+'-'+Math.random().toString(36).slice(2,7),
-   agentId,title:c.title,url:c.url,sourceName:c.sourceName,deadline:c.deadline,
-   foundAt:c.foundAt,status:'todo',runStatus:'completed'
-  }));
-  if(!fresh.length)return;
-  checklist=[...fresh,...checklist].slice(0,250);
-  saveChecklist();
- }
+ let checklist=[];
  function renderTasks(){
-  const rows=checklist.map(t=>'<article class="cc-checklist-item '+(t.status==='done'?'is-done':'')+'"><div class="cc-checklist-main"><div class="cc-checklist-title-row"><label class="cc-checklist-check"><input type="checkbox" data-task-done="'+esc(t.id)+'" '+(t.status==='done'?'checked':'')+' aria-label="Mark task done"><span></span></label><strong>'+esc(t.title)+'</strong></div><div class="cc-checklist-meta"><span>Agent: '+esc(agentName(t.agentId))+'</span><span>Deadline: '+(t.deadline?esc(date(t.deadline)):'Not supplied by source')+'</span><span>Found: '+esc(date(t.foundAt))+'</span><span>'+tag(t.status==='done'?'Done':t.status==='todo'?'To do':'In progress')+'</span></div>'+(t.url&&/^https:\/\//i.test(t.url)?'<a class="cc-checklist-source" href="'+esc(t.url)+'" target="_blank" rel="noopener noreferrer">'+esc(t.sourceName||'Open official source')+' ↗</a>':'<span class="cc-checklist-no-source">No verified source URL attached — do not use as tender evidence</span>')+'</div><div class="cc-checklist-actions">'+button(t.status==='done'?'Mark in progress':'Done','task-done:'+esc(t.id))+' '+button('Remove','task-remove:'+esc(t.id))+'</div></article>').join('');
-  return heading('Action Checklist','Only source-backed follow-ups are created. Generic placeholder tasks are not added. Changes are saved in this browser.')+'<div class="cc-checklist-summary"><strong>'+checklist.filter(t=>t.status!=='done').length+' in progress</strong><span>'+checklist.filter(t=>t.status==='done').length+' completed · '+checklist.length+' total</span></div>'+(rows?'<div class="cc-checklist-list">'+rows+'</div>':empty('No source-backed follow-up tasks yet. Tasks appear only when an agent returns a real opportunity or report source.'));
+  const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/London',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+  const todayRows=checklist.filter(t=>t.checklist_date===today);
+  const rows=todayRows.map(t=>'<article class="cc-checklist-item"><div class="cc-checklist-main"><div class="cc-checklist-title-row"><strong>'+esc(t.tender_name)+'</strong></div><div class="cc-checklist-meta"><span>Buyer: '+esc(t.buyer_name||'Not recorded')+'</span><span>Deadline: '+date(t.deadline_at)+'</span><span>Source: '+esc(t.source_name||'Official source')+'</span></div><a class="cc-checklist-source" href="'+esc(t.source_url)+'" target="_blank" rel="noopener noreferrer">Open tender notice ↗</a></div><div class="cc-checklist-actions"><label class="cc-checklist-status-label">Status<select class="cc-select" data-checklist-status="'+esc(t.id)+'"><option value="Done" '+(t.status==='Done'?'selected':'')+'>Done</option><option value="Pending" '+(t.status==='Pending'?'selected':'')+'>Pending</option><option value="Completed" '+(t.status==='Completed'?'selected':'')+'>Completed</option></select></label></div></article>').join('');
+  const history=data.checklistExports.map(x=>'<article class="cc-report"><div><strong>'+esc(x.export_date)+' — Daily tender checklist</strong><small>'+esc(x.row_count)+' tender(s) · Generated '+date(x.created_at)+'</small><button type="button" class="cc-button cc-button-outline" data-action="download-checklist:'+esc(x.storage_path)+'">Download Excel ↗</button></div></article>').join('');
+  return heading('Daily Tender Checklist','A date-specific checklist shared with the daily Excel workbook. Update each tender using the three status options.')+
+   '<div class="cc-checklist-summary"><strong>'+todayRows.filter(t=>t.status==='Pending').length+' pending</strong><span>'+todayRows.filter(t=>t.status==='Done').length+' done · '+todayRows.filter(t=>t.status==='Completed').length+' completed · '+todayRows.length+' total today</span></div>'+
+   '<div class="cc-batch-toolbar"><button type="button" class="cc-button cc-primary" data-action="export-checklist">Generate today’s Excel</button><span>Daily workbook is also scheduled automatically at 9:00 AM UK time.</span></div>'+
+   (rows?'<div class="cc-checklist-list">'+rows+'</div>':empty('No live UK tenders have been added to today’s checklist yet. The list will populate when Tender Intelligence finds eligible notices.'))+
+   '<section class="cc-panel"><div class="cc-panel-heading"><div><h3>Daily Excel history</h3><p>Private workbooks saved by date in VJCT storage.</p></div></div>'+(history?'<div class="cc-report-list">'+history+'</div>':empty('No daily Excel workbook has been generated yet.'))+'</section>';
  }
  const runState={active:false,total:0,completed:0,currentId:'',results:[]};
  const $=id=>document.getElementById(id);
@@ -127,15 +97,16 @@
  async function refresh(){
   loadingData=true;render();$('ccViews')?.setAttribute('aria-busy','true');
   try{
-   const tables=['agents','agent_executions','opportunities','approval_requests','sales_leads','email_records','reports','agent_logs','marketing_campaigns','notifications','integrations','scheduled_jobs'];
+   const tables=['agents','agent_executions','opportunities','approval_requests','sales_leads','email_records','reports','agent_logs','marketing_campaigns','notifications','integrations','scheduled_jobs','tender_checklist_items','tender_checklist_exports'];
    const results=await Promise.all(tables.map(t=>query(t,t==='agents'?'agent_id.asc':t==='opportunities'?'deadline_at.asc':t==='reports'?'generated_at.desc':'created_at.desc')));
    const stateKeyByTable={
     agents:'agents',agent_executions:'executions',opportunities:'opportunities',
     approval_requests:'approvals',sales_leads:'leads',email_records:'emails',
     reports:'reports',agent_logs:'logs',marketing_campaigns:'campaigns',
-    notifications:'notifications',integrations:'integrations',scheduled_jobs:'jobs'
+    notifications:'notifications',integrations:'integrations',scheduled_jobs:'jobs',tender_checklist_items:'checklist',tender_checklist_exports:'checklistExports'
    };
    tables.forEach((table,i)=>{data[stateKeyByTable[table]]=results[i];});
+   checklist=data.checklist||[];
   }finally{
    loadingData=false;$('ccViews')?.removeAttribute('aria-busy');render();
   }
@@ -172,7 +143,7 @@
    kpi('Pending approvals',pending,'Director review required')+
    kpi('Active sales leads',activeLeads,'Open pipeline records')+
    '</div></div>'+
-   '<section class="cc-checklist-overview"><div class="cc-checklist-overview-head"><div><span class="cc-section-kicker">FOLLOW-UP MANAGEMENT</span><h3>Action Checklist</h3><p>Track work generated by agent runs and update each item as it progresses.</p></div><button type="button" class="cc-button cc-primary" data-action="nav:tasks">Open checklist →</button></div><div class="cc-checklist-overview-stats"><div><strong>'+checklist.filter(t=>t.status!=='done').length+'</strong><span>In progress</span></div><div><strong>'+checklist.filter(t=>t.status==='done').length+'</strong><span>Completed</span></div><div><strong>'+checklist.length+'</strong><span>Total tasks</span></div></div>'+(checklist.length?'<div class="cc-checklist-overview-list">'+checklist.slice(0,5).map(t=>'<div class="cc-checklist-overview-row"><span class="cc-task-status-dot '+(t.status==='done'?'is-done':'is-progress')+'"></span><span class="cc-task-overview-title">'+esc(t.title)+'</span><span class="cc-task-overview-state">'+(t.status==='done'?'Done':'In progress')+'</span></div>').join('')+'</div>':'<p class="cc-checklist-overview-empty">No tasks have been created yet. Run an agent to generate follow-up actions.</p>')+'</section>'+
+   '<section class="cc-checklist-overview"><div class="cc-checklist-overview-head"><div><span class="cc-section-kicker">FOLLOW-UP MANAGEMENT</span><h3>Action Checklist</h3><p>Track work generated by agent runs and update each item as it progresses.</p></div><button type="button" class="cc-button cc-primary" data-action="nav:tasks">Open checklist →</button></div><div class="cc-checklist-overview-stats"><div><strong>'+checklist.filter(t=>t.status==='Pending').length+'</strong><span>Pending</span></div><div><strong>'+checklist.filter(t=>t.status==='Done').length+'</strong><span>Done</span></div><div><strong>'+checklist.filter(t=>t.status==='Completed').length+'</strong><span>Completed</span></div><div><strong>'+checklist.length+'</strong><span>Total tasks</span></div></div>'+(checklist.length?'<div class="cc-checklist-overview-list">'+checklist.slice(0,5).map(t=>'<div class="cc-checklist-overview-row"><span class="cc-task-status-dot '+(t.status==='Done'?'is-done':'is-progress')+'"></span><span class="cc-task-overview-title">'+esc(t.tender_name)+'</span><span class="cc-task-overview-state">'+esc(t.status)+'</span></div>').join('')+'</div>':'<p class="cc-checklist-overview-empty">No tender checklist items have been created for today yet.</p>')+'</section>'+
    '<div class="cc-section-heading cc-shortcut-heading"><div><h3>Workspace shortcuts</h3><p>Continue directly to the key areas of your Command Centre.</p></div></div>'+
    '<div class="cc-shortcut-grid">'+
    '<button type="button" class="cc-shortcut-card" data-action="nav:agents"><span class="cc-shortcut-icon">01</span><span class="cc-shortcut-copy"><strong>AI agent operations</strong><small>Run specialists, manage availability and monitor execution.</small></span><span class="cc-shortcut-arrow" aria-hidden="true">→</span></button>'+
@@ -269,10 +240,10 @@
   if(busy)return;busy=true;runState.active=true;runState.total=1;runState.completed=0;runState.currentId=id;runState.results=[];render();
   try{
    await invokeAgent(id);runState.completed=1;runState.results.push({id,ok:true});
-   await refresh().catch(()=>{});addChecklistItems(id,true);if(current!=='overview')setView('overview');
+   await refresh().catch(()=>{});if(id==='VJCT-AGENT-001')await generateDailyTenderChecklist().catch(e=>console.warn('Daily checklist export:',e));if(current!=='overview')setView('overview');
   }catch(e){
    runState.completed=1;runState.results.push({id,ok:false,message:e?.message||String(e)});
-   await refresh().catch(()=>{});addChecklistItems(id,false);
+   await refresh().catch(()=>{});
   }finally{
    busy=false;runState.active=false;runState.currentId='';render();
   }
@@ -289,7 +260,7 @@
     runState.results.push({id:agent.id,ok:false,message:e?.message||String(e)});
    }
    runState.completed+=1;render();
-   await refresh().catch(()=>{});addChecklistItems(agent.id,runState.results[runState.results.length-1].ok);
+   await refresh().catch(()=>{});if(agent.id==='VJCT-AGENT-001'&&runState.results[runState.results.length-1].ok)await generateDailyTenderChecklist().catch(e=>console.warn('Daily checklist export:',e));
   }
   runState.active=false;runState.currentId='';busy=false;
   if(current!=='overview')setView('overview');else render();
@@ -306,7 +277,25 @@
   if(error)throw error;
   await refresh();
  }
- document.addEventListener('change',e=>{const input=e.target.closest('[data-task-done]');if(!input)return;const id=input.dataset.taskDone;checklist=checklist.map(t=>t.id===id?{...t,status:input.checked?'done':'in_progress'}:t);saveChecklist();render();});
+ document.addEventListener('change',async e=>{
+  const select=e.target.closest('[data-checklist-status]');if(!select)return;
+  const {error}=await client().from('tender_checklist_items').update({status:select.value,updated_at:new Date().toISOString()}).eq('id',select.dataset.checklistStatus);
+  if(error){alert('Could not save checklist status: '+error.message);return;}
+  await refresh();
+ });
+ async function generateDailyTenderChecklist(){
+  const {data:result,error}=await client().functions.invoke('tender-checklist-export',{body:{}});
+  if(error)throw new Error(error.message||'Could not generate the Excel workbook.');
+  if(result?.error)throw new Error(result.error);
+  await refresh();
+  return result;
+ }
+ async function downloadChecklist(path){
+  const {data:result,error}=await client().storage.from('vjct-tender-checklists').createSignedUrl(path,3600);
+  if(error)throw error;
+  if(!result?.signedUrl)throw new Error('Could not create a secure download link.');
+  window.open(result.signedUrl,'_blank','noopener');
+ }
  document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-action]');if(!b)return;
   const action=b.dataset.action;
@@ -314,8 +303,8 @@
    if(action==='refresh')await refresh();
    else if(action==='run-all')await runAllAgents();
    else if(action==='clear-run-status'){runState.results=[];render();}
-   else if(action.startsWith('task-done:')){const id=action.slice(10);checklist=checklist.map(t=>t.id===id?{...t,status:t.status==='done'?'in_progress':'done'}:t);saveChecklist();render();}
-   else if(action.startsWith('task-remove:')){const id=action.slice(12);checklist=checklist.filter(t=>t.id!==id);saveChecklist();render();}
+   else if(action==='export-checklist'){b.disabled=true;const result=await generateDailyTenderChecklist();alert('Excel checklist generated for '+result.date+' with '+result.row_count+' tender(s).');}
+   else if(action.startsWith('download-checklist:'))await downloadChecklist(action.slice(19));
    else if(action.startsWith('nav:'))setView(action.slice(4));
    else if(action.startsWith('run:'))await runAgent(action.slice(4));
    else if(action.startsWith('pause:'))await agentStatus(action.slice(6),false);
