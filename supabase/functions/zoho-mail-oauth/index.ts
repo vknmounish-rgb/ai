@@ -134,7 +134,7 @@ async function finish(url: URL) {
       console.error("Zoho Mail account verification failed:", accountResponse.status);
       return done("error", "Zoho authorised the app, but the mailbox could not be verified. Check the Mail API scopes and data centre.");
     }
-    const account = accountPayload.data?.[0] || accountPayload.data?.accounts?.[0] || {};
+    const account = accountPayload.data?.[0] || accountPayload.data?.accounts?.[0] || accountPayload.data || {};
     const mailbox = String(account.primaryEmailAddress || account.emailAddress || account.mailboxAddress || account.accountName || "");
     const accountId = String(account.accountId || "");
     if (!accountId) return done("error", "Zoho authorised the app, but no mailbox account ID was returned.");
