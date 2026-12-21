@@ -294,3 +294,10 @@
 .cc-task-overview-state{color:#77899c;font-size:.68rem;font-weight:750;white-space:nowrap}
 .cc-checklist-overview-empty{margin:13px 0 0;color:#788a9c;font-size:.76rem}
 @media(max-width:600px){.cc-checklist-overview{padding:15px}.cc-checklist-overview-head{align-items:flex-start;flex-direction:column}.cc-checklist-overview-stats{gap:6px}.cc-checklist-overview-stats>div{align-items:flex-start;flex-direction:column;padding:10px}.cc-checklist-overview-row{grid-template-columns:8px minmax(0,1fr)}.cc-task-overview-state{grid-column:2}}
+
+/* Daily tender checklist status controls */
+.cc-checklist-status-label{display:grid;gap:7px;min-width:155px;color:#5d7187;font-size:.7rem;font-weight:750;letter-spacing:.02em}
+.cc-checklist-status-label .cc-select{width:100%;min-height:42px;padding:9px 34px 9px 12px;border:1px solid #cbd8e6;border-radius:10px;background:#fff;color:#183c61;font:600 .8rem Inter,Arial,sans-serif;box-shadow:0 2px 8px #163d6410}
+.cc-checklist-status-label .cc-select:focus{outline:3px solid #2878bd25;border-color:#2878bd}
+.cc-checklist-item{align-items:center}
+@media(max-width:640px){.cc-checklist-status-label{min-width:100%;width:100%}.cc-checklist-item{align-items:stretch;flex-direction:column}.cc-checklist-actions{width:100%}}
