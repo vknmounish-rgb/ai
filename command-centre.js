@@ -196,7 +196,12 @@
    '<div class="cc-agent-actions">'+button('Run this agent','run:'+idMap[key])+'</div>';
  }
  function renderSales(){
-  return heading('Sales Pipeline','Customer accounts and qualified leads recorded in the database.')+(data.leads.length?'<div class="cc-report-list">'+data.leads.map(l=>'<article class="cc-report"><div><strong>'+esc(l.organisation_name)+'</strong><small>'+esc(l.service_interest||'Service interest not set')+' · '+esc(l.pipeline_stage)+'</small><small>Qualification: '+esc(l.qualification_score??'Not scored')+' · Follow-up: '+date(l.next_follow_up_at)+'</small></div></article>').join('')+'</div>':empty('No sales leads have been recorded yet. Run Sales Development to research potential accounts.'));
+  return heading('Sales Pipeline','Evidence-backed target accounts with company websites and research source links.')+(data.leads.length?'<div class="cc-report-list">'+data.leads.map(l=>{
+   const sources=Array.isArray(l.research_evidence?.sources)?l.research_evidence.sources:[];
+   const website=l.website&&/^https:\/\//i.test(l.website)?'<a href="'+esc(l.website)+'" target="_blank" rel="noopener noreferrer">Company website ↗</a>':'';
+   const evidence=sources.filter(s=>/^https:\/\//i.test(String(s.url||''))).map(s=>'<a href="'+esc(s.url)+'" target="_blank" rel="noopener noreferrer">'+esc(s.title||'Research source')+' ↗</a>').join(' · ');
+   return '<article class="cc-report"><div><strong>'+esc(l.organisation_name)+'</strong><small>'+esc(l.service_interest||'Service interest not set')+' · '+esc(l.pipeline_stage)+'</small><small>Qualification: '+esc(l.qualification_score??'Not scored')+' · Follow-up: '+date(l.next_follow_up_at)+'</small>'+(website?'<p>'+website+'</p>':'')+(evidence?'<p>Evidence: '+evidence+'</p>':'<small>No source links saved.</small>')+'</div></article>';
+  }).join('')+'</div>':empty('No evidence-backed sales leads have been recorded yet. Run Sales Development to research potential accounts; records without source URLs are rejected.'));
  }
  function renderMarketing(){
   return heading('Sales and Marketing','Campaign plans and content drafts. Publishing is not automated.')+(data.campaigns.length?'<div class="cc-report-list">'+data.campaigns.map(c=>'<article class="cc-report"><div><strong>'+esc(c.name)+'</strong><small>'+esc(c.channel)+' · '+esc(c.status)+'</small><p>'+esc(c.content_draft||c.objective||'No draft content.')+'</p></div></article>').join('')+'</div>':empty('No marketing campaigns are recorded. Run Sales and Marketing to create a research report; drafts require Director approval.'));
