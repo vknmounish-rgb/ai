@@ -1,0 +1,24 @@
+# Edge Function gateway verification.
+# Functions with verify_jwt=false perform their own authentication or use a
+# validated scheduler secret; do not remove their in-function checks.
+
+[functions.vjct-agent-runner]
+verify_jwt = true
+
+[functions.tender-checklist-export]
+verify_jwt = false
+
+[functions.zoho-mail-sync]
+verify_jwt = false
+
+[functions.zoho-mail-oauth]
+verify_jwt = false
+
+[functions.email-approval]
+verify_jwt = false
+
+[functions.notify-lead]
+verify_jwt = false
+
+[functions.vj-ai]
+verify_jwt = false
