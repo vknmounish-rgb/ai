@@ -20,7 +20,7 @@
   ['reports','Reports and Analytics'],['activity','Agent Activity Logs'],['settings','Settings and Integrations']
  ];
  const data={agents:[],executions:[],opportunities:[],approvals:[],leads:[],emails:[],reports:[],logs:[],campaigns:[],notifications:[],integrations:[],jobs:[],checklistExports:[]};
- let current='overview',busy=false,loadingData=false;
+ let current='overview',busy=false,loadingData=false,loadErrors=[];
  let checklist=[];
  function renderTasks(){
   const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/London',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
@@ -98,14 +98,19 @@
   loadingData=true;render();$('ccViews')?.setAttribute('aria-busy','true');
   try{
    const tables=['agents','agent_executions','opportunities','approval_requests','sales_leads','email_records','reports','agent_logs','marketing_campaigns','notifications','integrations','scheduled_jobs','tender_checklist_items','tender_checklist_exports'];
-   const results=await Promise.all(tables.map(t=>query(t,t==='agents'?'agent_id.asc':t==='opportunities'?'deadline_at.asc':t==='reports'?'generated_at.desc':'created_at.desc')));
+   const results=await Promise.allSettled(tables.map(t=>query(t,t==='agents'?'agent_id.asc':t==='opportunities'?'deadline_at.asc':t==='reports'?'generated_at.desc':'created_at.desc')));
    const stateKeyByTable={
     agents:'agents',agent_executions:'executions',opportunities:'opportunities',
     approval_requests:'approvals',sales_leads:'leads',email_records:'emails',
     reports:'reports',agent_logs:'logs',marketing_campaigns:'campaigns',
     notifications:'notifications',integrations:'integrations',scheduled_jobs:'jobs',tender_checklist_items:'checklist',tender_checklist_exports:'checklistExports'
    };
-   tables.forEach((table,i)=>{data[stateKeyByTable[table]]=results[i];});
+   loadErrors=[];
+   tables.forEach((table,i)=>{
+    const result=results[i];
+    if(result.status==='fulfilled')data[stateKeyByTable[table]]=result.value;
+    else loadErrors.push(table+': '+(result.reason?.message||String(result.reason)));
+   });
    const londonToday=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/London',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
    checklist=(data.checklist||[]).filter(item=>item.checklist_date===londonToday);
   }finally{
@@ -186,7 +191,12 @@
    '<p class="cc-dialog-foot">Messages are imported for analysis only. The system does not send, forward, delete, archive or mark messages as read. Drafts and external actions remain subject to Director approval.</p>';
  }
  function renderApprovals(){
-  return heading('Approval Centre','Director-only review queue. Approval does not itself send or publish anything.')+(data.approvals.length?'<div class="cc-report-list">'+data.approvals.map(a=>'<article class="cc-report"><div><strong>'+esc(a.title)+'</strong><small>'+esc(a.action_type)+' · '+esc(a.status)+' · '+date(a.created_at)+'</small><p>'+esc(a.description||'No description provided.')+'</p><pre>'+esc(JSON.stringify(a.payload||{},null,2))+'</pre></div>'+(a.status==='pending'?'<div class="cc-agent-actions">'+button('Approve draft','approve:'+a.id)+button('Reject','reject:'+a.id)+'</div>':'')+'</article>').join('')+'</div>':empty('There are no approval requests. Agents cannot execute external actions directly.'));
+  return heading('Approval Centre','Director-only review queue. Email requests open the secure review page; they are never sent from this summary.')+(data.approvals.length?'<div class="cc-report-list">'+data.approvals.map(a=>{
+   const isEmail=a.action_type==='outgoing_email',mail=a.payload?.email||{};
+   const detail=isEmail?'<p><strong>To:</strong> '+esc(mail.to||'Recipient missing')+' · <strong>Subject:</strong> '+esc(mail.subject||a.title)+'</p><p>Open the dedicated page to review the complete message before approving or denying it.</p>':'<p>'+esc(a.description||'No description provided.')+'</p><pre>'+esc(JSON.stringify(a.payload||{},null,2))+'</pre>';
+   const action=isEmail?button('Review email & send','approve:'+a.id):button('Approve request','approve:'+a.id);
+   return '<article class="cc-report"><div><strong>'+esc(a.title)+'</strong><small>'+esc(a.action_type)+' · '+esc(a.status)+' · '+date(a.created_at)+'</small>'+detail+'</div>'+(a.status==='pending'?'<div class="cc-agent-actions">'+action+button('Reject','reject:'+a.id)+'</div>':'')+'</article>';
+  }).join('')+'</div>':empty('There are no approval requests. Agents cannot execute external actions directly.'));
  }
  function renderReports(){
   return heading('Reports and Analytics','Readable research reports with clear sections, source links and provider details.')+
@@ -230,7 +240,7 @@
   else if(current==='reports')html=renderReports();
   else if(current==='activity')html=renderActivity();
   else if(current==='settings')html=renderSettings();
-  if(runState.active||runState.results.length)html=renderRunPanel()+html;
+  if(loadErrors.length)html='<div class="cc-notice cc-notice-warning" role="status"><strong>Some Command Centre data could not be loaded.</strong><p>'+esc(loadErrors.join(' · '))+'</p>Other sections remain available; use Refresh after checking access.</div>'+html;\n  if(runState.active||runState.results.length)html=renderRunPanel()+html;
   $('ccViews').replaceChildren();
   const section=document.createElement('section');section.className='cc-view'+(loadingData?' is-loading-data':'');section.dataset.view=current;section.innerHTML=html;$('ccViews').appendChild(section);
   window.dispatchEvent(new CustomEvent('cc:view-rendered',{detail:{view:current}}));
@@ -251,7 +261,7 @@
   try{
    if(id==='VJCT-AGENT-008'&&data.integrations.some(item=>item.provider==='zoho_mail'&&item.status==='connected'))await syncZohoMail();
    await invokeAgent(id);runState.completed=1;runState.results.push({id,ok:true});
-   await refresh().catch(()=>{});if(id==='VJCT-AGENT-001')await generateDailyTenderChecklist().catch(e=>console.warn('Daily checklist export:',e));if(current!=='overview')setView('overview');
+   await refresh().catch(()=>{});if(id==='VJCT-AGENT-001'){try{await generateDailyTenderChecklist();}catch(e){alert('Tender research completed, but the daily Excel checklist could not be generated: '+(e.message||String(e)));}}if(current!=='overview')setView('overview');
   }catch(e){
    runState.completed=1;runState.results.push({id,ok:false,message:e?.message||String(e)});
    await refresh().catch(()=>{});
@@ -272,7 +282,7 @@
     runState.results.push({id:agent.id,ok:false,message:e?.message||String(e)});
    }
    runState.completed+=1;render();
-   await refresh().catch(()=>{});if(agent.id==='VJCT-AGENT-001'&&runState.results[runState.results.length-1].ok)await generateDailyTenderChecklist().catch(e=>console.warn('Daily checklist export:',e));
+   await refresh().catch(()=>{});if(agent.id==='VJCT-AGENT-001'&&runState.results[runState.results.length-1].ok){try{await generateDailyTenderChecklist();}catch(e){alert('Tender research completed, but the daily Excel checklist could not be generated: '+(e.message||String(e)));}}
   }
   runState.active=false;runState.currentId='';busy=false;
   if(current!=='overview')setView('overview');else render();
@@ -297,15 +307,23 @@
   const value=field=>card.querySelector('[data-agent-field="'+field+'"]');
   const schedule_cron=value('schedule_cron').value.trim(),timezone=value('timezone').value.trim(),enabled=value('enabled').checked;
   if(!timezone)throw new Error('Enter a timezone.');
-  if(schedule_cron&&!/^(\\*|[0-5]?\\d|\\*\\/[1-9]\\d*)(\\s+(\\*|[01]?\\d|2[0-3]|\\*\\/[1-9]\\d*))(\\s+(\\*|[1-2]?\\d|3[01]|\\*\\/[1-9]\\d*))(\\s+(\\*|[1-9]?\\d|1[0-2]|\\*\\/[1-9]\\d*))(\\s+(\\*|[0-7]|\\*\\/[1-9]\\d*))$/.test(schedule_cron))throw new Error('Use a valid five-part cron expression, e.g. 0 8 * * *.');
+  if(schedule_cron&&!/^(\*|[0-5]?\d|\*\/[1-9]\d*)(\s+(\*|[01]?\d|2[0-3]|\*\/[1-9]\d*))(\s+(\*|[1-2]?\d|3[01]|\*\/[1-9]\d*))(\s+(\*|[1-9]?\d|1[0-2]|\*\/[1-9]\d*))(\s+(\*|[0-7]|\*\/[1-9]\d*))$/.test(schedule_cron))throw new Error('Use a valid five-part cron expression, e.g. 0 8 * * *.');
   const status=enabled?'configured':'paused';
   const {error}=await client().from('agents').update({schedule_cron:schedule_cron||null,timezone,enabled,status,updated_at:new Date().toISOString()}).eq('agent_id',id);
   if(error)throw error;await refresh();alert('Agent settings saved.');
  }
  async function approval(id,decision){
-  const {data:{user}}=await client().auth.getUser();
-  const {error}=await client().from('approval_requests').update({status:decision,reviewed_by:user.id,reviewed_at:new Date().toISOString()}).eq('id',id).eq('status','pending');
+  const request=data.approvals.find(item=>item.id===id);
+  if(request?.action_type==='outgoing_email'){
+   const action=decision==='approved'?'approve':'deny';
+   window.location.assign('email-approval.html?id='+encodeURIComponent(id)+'&action='+action);
+   return;
+  }
+  const {data:authData,error:authError}=await client().auth.getUser();
+  if(authError||!authData?.user)throw new Error('Your Director session has expired. Sign in again.');
+  const {data:updated,error}=await client().from('approval_requests').update({status:decision,reviewed_by:authData.user.id,reviewed_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq('id',id).eq('status','pending').select('id');
   if(error)throw error;
+  if(!updated?.length)throw new Error('This request was already actioned or is no longer pending.');
   await refresh();
  }
  document.addEventListener('change',async e=>{
@@ -396,7 +414,7 @@
    else if(action.startsWith('run:'))await runAgent(action.slice(4));
    else if(action.startsWith('pause:'))await agentStatus(action.slice(6),false);
    else if(action.startsWith('resume:'))await agentStatus(action.slice(7),true);
-   else if(action.startsWith('approve:')){if(confirm('Approve this draft/action request? This will not send an email or publish content.'))await approval(action.slice(8),'approved');}
+   else if(action.startsWith('approve:')){if(confirm('Open this request for review? Email requests will open the full email review page; nothing is sent from this screen.'))await approval(action.slice(8),'approved');}
    else if(action.startsWith('reject:'))await approval(action.slice(7),'rejected');
   }catch(err){alert(err.message||String(err));}
  });
