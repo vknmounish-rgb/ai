@@ -288,7 +288,7 @@
   const value=field=>card.querySelector('[data-job-field="'+field+'"]');
   const job_name=value('job_name').value.trim(),cron_expression=value('cron_expression').value.trim(),timezone=value('timezone').value.trim(),enabled=value('enabled').checked;
   if(!job_name||!cron_expression||!timezone)throw new Error('Enter a job name, cron schedule and timezone.');
-  if(!/^(\\*|[0-5]?\\d|\\*\\/[1-9]\\d*)(\\s+(\\*|[01]?\\d|2[0-3]|\\*\\/[1-9]\\d*))(\\s+(\\*|[1-2]?\\d|3[01]|\\*\\/[1-9]\\d*))(\\s+(\\*|[1-9]?\\d|1[0-2]|\\*\\/[1-9]\\d*))(\\s+(\\*|[0-7]|\\*\\/[1-9]\\d*))$/.test(cron_expression))throw new Error('Use a valid five-part cron expression, e.g. 0 8 * * *.');
+  if(!/^(\*|[0-5]?\d|\*\/[1-9]\d*)(\s+(\*|[01]?\d|2[0-3]|\*\/[1-9]\d*))(\s+(\*|[1-2]?\d|3[01]|\*\/[1-9]\d*))(\s+(\*|[1-9]?\d|1[0-2]|\*\/[1-9]\d*))(\s+(\*|[0-7]|\*\/[1-9]\d*))$/.test(cron_expression))throw new Error('Use a valid five-part cron expression, e.g. 0 8 * * *.');
   const {error}=await client().from('scheduled_jobs').update({job_name,cron_expression,timezone,enabled,updated_at:new Date().toISOString()}).eq('id',id);
   if(error)throw error;await refresh();alert('Schedule saved.');
  }
