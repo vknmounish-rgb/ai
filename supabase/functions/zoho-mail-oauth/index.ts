@@ -25,7 +25,15 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json", "Cache-Control": "no-store" } });
 const redirect = (url: string) => new Response(null, { status: 302, headers: { Location: url, "Cache-Control": "no-store" } });
 
+function jwtClaims(token: string): Record<string, unknown> {
+  try {
+    const part = token.split(".")[1];
+    const normal = part.replace(/-/g, "+").replace(/_/g, "/");
+    return JSON.parse(atob(normal.padEnd(Math.ceil(normal.length / 4) * 4, "=")));
+  } catch { return {}; }
+}
 async function verifyAdmin(token: string) {
+  if (jwtClaims(token).aal !== "aal2") return null;
   const response = await fetch(PROJECT_URL + "/auth/v1/user", {
     headers: { apikey: ANON_KEY, Authorization: "Bearer " + token },
   });
