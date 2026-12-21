@@ -301,3 +301,6 @@
 .cc-checklist-status-label .cc-select:focus{outline:3px solid #2878bd25;border-color:#2878bd}
 .cc-checklist-item{align-items:center}
 @media(max-width:640px){.cc-checklist-status-label{min-width:100%;width:100%}.cc-checklist-item{align-items:stretch;flex-direction:column}.cc-checklist-actions{width:100%}}
+
+/* Data-health notice shown when one Command Centre table cannot be loaded. */
+.cc-notice{margin:0 0 16px;padding:14px 16px;border:1px solid #c9dff1;border-radius:12px;background:#f1f7fc;color:#234867;font-size:.86rem;line-height:1.55}.cc-notice strong{display:block;margin-bottom:4px}.cc-notice p{margin:4px 0 0;overflow-wrap:anywhere}.cc-notice-warning{border-color:#e6d7b4;background:#fffaf0;color:#73531b}
