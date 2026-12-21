@@ -178,8 +178,11 @@
   return heading('Sales and Marketing','Campaign plans and content drafts. Publishing is not automated.')+(data.campaigns.length?'<div class="cc-report-list">'+data.campaigns.map(c=>'<article class="cc-report"><div><strong>'+esc(c.name)+'</strong><small>'+esc(c.channel)+' · '+esc(c.status)+'</small><p>'+esc(c.content_draft||c.objective||'No draft content.')+'</p></div></article>').join('')+'</div>':empty('No marketing campaigns are recorded. Run Sales and Marketing to create a research report; drafts require Director approval.'));
  }
  function renderEmail(){
-  return heading('Business Email Intelligence','Mailbox records and prepared actions. No mailbox content is fabricated.')+(data.emails.length?'<div class="cc-report-list">'+data.emails.map(e=>'<article class="cc-report"><div><strong>'+esc(e.subject||'(No subject)')+'</strong><small>'+esc(e.sender||'Unknown sender')+' · '+date(e.received_at)+'</small><small>'+esc(e.category||'Uncategorised')+' · '+esc(e.priority)+'</small><p>'+esc(e.summary||'No summary available.')+'</p></div></article>').join('')+'</div>':empty('No mailbox records have been synchronised into this dashboard yet. Zoho Mail is connected separately to this ChatGPT session; the website needs its own secure Zoho OAuth authorisation before inbox sync can begin.'))+
-  '<p class="cc-dialog-foot">Website mailbox sync is not yet authorised. No emails are being imported here; outgoing messages must remain approval-gated.</p>';
+  const zoho=data.integrations.find(item=>item.provider==='zoho_mail'&&item.status==='connected');
+  return heading('Business Email Intelligence','Recent messages synchronised from the separately authorised VJCT Zoho mailbox.')+
+   (zoho?'<div class="cc-batch-toolbar"><button type="button" class="cc-button cc-primary" data-action="zoho-sync">Sync Zoho inbox</button><span>Last sync: '+date(zoho.last_checked_at)+' · Read-only import</span></div>':'<div class="cc-batch-toolbar"><span>Website mailbox OAuth is not yet authorised. Connect Zoho Mail in Settings first.</span></div>')+
+   (data.emails.length?'<div class="cc-report-list">'+data.emails.map(e=>'<article class="cc-report"><div><strong>'+esc(e.subject||'(No subject)')+'</strong><small>'+esc(e.sender||'Unknown sender')+' · '+date(e.received_at)+'</small><small>'+esc(e.category||'Uncategorised')+' · '+esc(e.priority)+'</small><p>'+esc(e.summary||'No preview supplied by Zoho.')+'</p></div></article>').join('')+'</div>':empty('No mailbox records have been synchronised yet. After authorising Zoho, sync the inbox to import recent message details.'))+
+   '<p class="cc-dialog-foot">Messages are imported for analysis only. The system does not send, forward, delete, archive or mark messages as read. Drafts and external actions remain subject to Director approval.</p>';
  }
  function renderApprovals(){
   return heading('Approval Centre','Director-only review queue. Approval does not itself send or publish anything.')+(data.approvals.length?'<div class="cc-report-list">'+data.approvals.map(a=>'<article class="cc-report"><div><strong>'+esc(a.title)+'</strong><small>'+esc(a.action_type)+' · '+esc(a.status)+' · '+date(a.created_at)+'</small><p>'+esc(a.description||'No description provided.')+'</p><pre>'+esc(JSON.stringify(a.payload||{},null,2))+'</pre></div>'+(a.status==='pending'?'<div class="cc-agent-actions">'+button('Approve draft','approve:'+a.id)+button('Reject','reject:'+a.id)+'</div>':'')+'</article>').join('')+'</div>':empty('There are no approval requests. Agents cannot execute external actions directly.'));
@@ -243,6 +246,7 @@
  async function runAgent(id){
   if(busy)return;busy=true;runState.active=true;runState.total=1;runState.completed=0;runState.currentId=id;runState.results=[];render();
   try{
+   if(id==='VJCT-AGENT-008'&&data.integrations.some(item=>item.provider==='zoho_mail'&&item.status==='connected'))await syncZohoMail();
    await invokeAgent(id);runState.completed=1;runState.results.push({id,ok:true});
    await refresh().catch(()=>{});if(id==='VJCT-AGENT-001')await generateDailyTenderChecklist().catch(e=>console.warn('Daily checklist export:',e));if(current!=='overview')setView('overview');
   }catch(e){
@@ -258,6 +262,7 @@
   for(const agent of AGENTS){
    runState.currentId=agent.id;render();
    try{
+    if(agent.id==='VJCT-AGENT-008'&&data.integrations.some(item=>item.provider==='zoho_mail'&&item.status==='connected'))await syncZohoMail();
     await invokeAgent(agent.id);
     runState.results.push({id:agent.id,ok:true});
    }catch(e){
@@ -287,6 +292,16 @@
   if(error){alert('Could not save checklist status: '+error.message);return;}
   await refresh();
  });
+ async function syncZohoMail(){
+  const {data:result,error}=await client().functions.invoke('zoho-mail-sync',{body:{}});
+  if(error){
+   let details=null;try{if(error.context?.clone)details=await error.context.clone().json();}catch{}
+   throw new Error(details?.error||error.message||'Zoho inbox synchronisation failed.');
+  }
+  if(result?.error)throw new Error(result.error);
+  await refresh();
+  return result;
+ }
  async function connectZohoMail(){
   const {data:result,error}=await client().functions.invoke('zoho-mail-oauth',{body:{action:'start'}});
   if(error){
@@ -323,6 +338,7 @@
    else if(action==='run-all')await runAllAgents();
    else if(action==='clear-run-status'){runState.results=[];render();}
    else if(action==='zoho-connect')await connectZohoMail();
+   else if(action==='zoho-sync'){const result=await syncZohoMail();alert('Zoho inbox sync completed. '+result.synced+' message(s) imported.');}
    else if(action==='export-checklist'){b.disabled=true;const result=await generateDailyTenderChecklist();alert('Excel checklist generated for '+result.date+' with '+result.row_count+' tender(s).');}
    else if(action.startsWith('download-checklist:'))await downloadChecklist(action.slice(19));
    else if(action.startsWith('nav:'))setView(action.slice(4));
