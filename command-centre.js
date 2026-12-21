@@ -202,8 +202,12 @@
  }
  function renderSettings(){
   const scheduleRows=data.jobs.length?data.jobs.map(job=>'<article class="cc-setting"><span>'+esc(job.job_name||'Scheduled task')+'</span><strong>'+esc(job.cron_expression||'Schedule not recorded')+' · '+esc(job.timezone||'Timezone not recorded')+'</strong><small>'+(job.enabled?'Enabled':'Disabled')+' · Last run: '+date(job.last_run_at)+' · Next run: '+date(job.next_run_at)+' · Last status: '+esc(job.last_status||'Not recorded')+'</small></article>').join(''):empty('No scheduled-job records were returned by the database.');
+  const zoho=data.integrations.find(item=>item.provider==='zoho_mail');
+  const zohoConnected=zoho&&zoho.status==='connected';
+  const zohoCard='<article class="cc-panel" style="margin-top:13px"><div class="cc-panel-heading"><div><h3>Zoho Mail</h3><p>Separate secure OAuth connection for the VJCT website. Inbox access is read-only; outgoing email remains approval-gated.</p></div>'+tag(zohoConnected?'Connected':'Not connected')+'</div>'+(zohoConnected?'<p>Mailbox: '+esc(zoho.configuration?.mailbox||'Authorised Zoho account')+'</p><p>Last checked: '+date(zoho.last_checked_at)+'</p>':'<p>Connect the company mailbox to enable inbox synchronisation and email intelligence.</p><button type="button" class="cc-button cc-primary" data-action="zoho-connect">Connect Zoho Mail ↗</button>')+'</article>';
   return heading('Settings and Integrations','Only saved database records are shown. API keys and other secrets are never displayed.')+
    '<div class="cc-kpis">'+kpi('Integration records',data.integrations.length,'Rows returned from the database')+kpi('Scheduled jobs',data.jobs.length,'Saved scheduler records')+'</div>'+
+   zohoCard+
    '<article class="cc-panel" style="margin-top:13px"><div class="cc-panel-heading"><div><h3>Scheduled jobs</h3><p>Actual schedule records returned by Supabase</p></div></div><div class="cc-settings-grid">'+scheduleRows+'</div></article>'+
    '<article class="cc-panel" style="margin-top:13px"><h3>Company capability evidence</h3>'+empty('No verified company capability evidence has been entered here. Agents must not claim certifications, partner rights, insurance or delivery history without evidence.')+'</article>';
  }
@@ -283,6 +287,21 @@
   if(error){alert('Could not save checklist status: '+error.message);return;}
   await refresh();
  });
+ async function connectZohoMail(){
+  const {data:result,error}=await client().functions.invoke('zoho-mail-oauth',{body:{action:'start'}});
+  if(error){
+   let details=null;
+   try{if(error.context?.clone)details=await error.context.clone().json();}catch{}
+   if(details?.redirect_uri){
+    alert((details.error||'Zoho setup is incomplete.')+'\n\nIn Supabase Edge Function Secrets, add ZOHO_CLIENT_ID and ZOHO_CLIENT_SECRET.\nRegister this exact redirect URI in Zoho API Console:\n'+details.redirect_uri);
+    return;
+   }
+   throw new Error(details?.error||error.message||'Zoho connection could not be started.');
+  }
+  if(result?.error)throw new Error(result.error);
+  if(!result?.authorization_url)throw new Error('Zoho did not return an authorisation URL.');
+  window.location.assign(result.authorization_url);
+ }
  async function generateDailyTenderChecklist(){
   const {data:result,error}=await client().functions.invoke('tender-checklist-export',{body:{}});
   if(error)throw new Error(error.message||'Could not generate the Excel workbook.');
@@ -303,6 +322,7 @@
    if(action==='refresh')await refresh();
    else if(action==='run-all')await runAllAgents();
    else if(action==='clear-run-status'){runState.results=[];render();}
+   else if(action==='zoho-connect')await connectZohoMail();
    else if(action==='export-checklist'){b.disabled=true;const result=await generateDailyTenderChecklist();alert('Excel checklist generated for '+result.date+' with '+result.row_count+' tender(s).');}
    else if(action.startsWith('download-checklist:'))await downloadChecklist(action.slice(19));
    else if(action.startsWith('nav:'))setView(action.slice(4));
