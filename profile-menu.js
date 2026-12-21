@@ -9,6 +9,7 @@
   if (!navWrap || document.querySelector('.vj-auth-nav')) return;
 
   const navLinks = navWrap.querySelector('.nav-links');
+  const topLoginLink = navLinks?.querySelector('[data-secure-login]');
   const profileNavLink = document.createElement('a');
   profileNavLink.className = 'vj-profile-nav-link';
   profileNavLink.href = 'profile.html';
@@ -84,6 +85,8 @@
     image.hidden = true;
 
     if (!user) {
+      control.classList.remove('is-authenticated');
+      if (topLoginLink) topLoginLink.hidden = false;
       email.textContent = 'Not signed in';
       label.textContent = 'Account';
       button.classList.remove('is-logged-in');
@@ -95,14 +98,14 @@
       commandCentreNavLink.hidden = true;
       if (loginMenuLink) loginMenuLink.hidden = false;
       if (signupMenuLink) signupMenuLink.hidden = false;
-      const topLoginLink = document.querySelector('[data-secure-login]');
-      if (topLoginLink) topLoginLink.hidden = false;
       return;
     }
 
     const userEmail = (user.email || '').toLowerCase();
+    control.classList.add('is-authenticated');
+    if (topLoginLink) topLoginLink.hidden = true;
     email.textContent = user.email || 'Signed in';
-    label.textContent = 'My account';
+    label.textContent = 'Account';
     button.classList.add('is-logged-in');
     uploadLabel.hidden = false;
     signOut.hidden = false;
@@ -111,8 +114,6 @@
     commandCentreNavLink.hidden = true;
     if (loginMenuLink) loginMenuLink.hidden = true;
     if (signupMenuLink) signupMenuLink.hidden = true;
-    const topLoginLink = document.querySelector('[data-secure-login]');
-    if (topLoginLink) topLoginLink.hidden = true;
 
     const path = user.user_metadata?.avatar_path;
     if (path) {
