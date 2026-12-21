@@ -290,7 +290,7 @@
   const select=e.target.closest('[data-checklist-status]');if(!select)return;
   const {error}=await client().from('tender_checklist_items').update({status:select.value,updated_at:new Date().toISOString()}).eq('id',select.dataset.checklistStatus);
   if(error){alert('Could not save checklist status: '+error.message);return;}
-  await refresh();
+  try{await generateDailyTenderChecklist();}catch(err){alert('Status saved, but the Excel workbook could not be refreshed: '+(err.message||String(err)));await refresh();}
  });
  async function syncZohoMail(){
   const {data:result,error}=await client().functions.invoke('zoho-mail-sync',{body:{}});
