@@ -38,7 +38,15 @@ async function rest(path: string, method = "GET", body?: unknown, prefer = "retu
   if (!response.ok) throw new Error("Database operation failed (" + response.status + ")");
   return raw ? JSON.parse(raw) : null;
 }
+function jwtClaims(token: string): Record<string, unknown> {
+  try {
+    const part = token.split(".")[1];
+    const normal = part.replace(/-/g, "+").replace(/_/g, "/");
+    return JSON.parse(atob(normal.padEnd(Math.ceil(normal.length / 4) * 4, "=")));
+  } catch { return {}; }
+}
 async function verifyAdmin(token: string) {
+  if (jwtClaims(token).aal !== "aal2") return false;
   const response = await fetch(PROJECT_URL + "/auth/v1/user", {
     headers: { apikey: ANON_KEY, Authorization: "Bearer " + token },
   });
@@ -80,7 +88,7 @@ Deno.serve(async (req: Request) => {
     const opportunities = await rest(
       "opportunities?agent_id=eq.VJCT-AGENT-001&deadline_at=gt." +
       encodeURIComponent(new Date().toISOString()) +
-      "&source_url=not.is.null&select=id,title,buyer_or_customer,source_name,source_url,deadline_at&order=deadline_at.asc",
+      "&source_url=not.is.null&select=id,title,buyer_or_customer,source_name,source_url,source_external_id,deadline_at&order=deadline_at.asc",
     ) as Array<Record<string, unknown>>;
 
     const snapshot = opportunities.filter((item) =>
@@ -93,8 +101,11 @@ Deno.serve(async (req: Request) => {
       buyer_name: String(item.buyer_or_customer || ""),
       source_name: String(item.source_name || "Official source"),
       source_url: String(item.source_url),
+      tender_number: String(item.source_external_id || ""),
+      tender_email: null,
       deadline_at: item.deadline_at || null,
       status: "Pending",
+      web_status: "Need to Start",
     }));
 
     if (snapshot.length) {
@@ -108,7 +119,7 @@ Deno.serve(async (req: Request) => {
 
     const rows = await rest(
       "tender_checklist_items?checklist_date=eq." + encodeURIComponent(exportDate) +
-      "&select=checklist_date,tender_name,buyer_name,source_name,source_url,deadline_at,status&order=deadline_at.asc",
+      "&select=checklist_date,tender_name,tender_number,tender_email,buyer_name,source_name,source_url,deadline_at,status,web_status&order=deadline_at.asc",
     ) as Array<Record<string, unknown>>;
 
     const workbook = new ExcelJS.Workbook();
@@ -120,19 +131,19 @@ Deno.serve(async (req: Request) => {
       views: [{ state: "frozen", ySplit: 4 }],
       pageSetup: { orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0 },
     });
-    sheet.mergeCells("A1:G1");
+    sheet.mergeCells("A1:I1");
     sheet.getCell("A1").value = "VJ CLOUDTECH — DAILY TENDER CHECKLIST";
     sheet.getCell("A1").font = { bold: true, size: 16, color: { argb: "FFFFFFFF" } };
     sheet.getCell("A1").fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF123B70" } };
     sheet.getCell("A1").alignment = { vertical: "middle" };
     sheet.getRow(1).height = 30;
-    sheet.mergeCells("A2:G2");
+    sheet.mergeCells("A2:I2");
     sheet.getCell("A2").value = "Checklist date: " + exportDate + " (Europe/London)";
     sheet.getCell("A2").font = { italic: true, color: { argb: "FF40536B" } };
-    sheet.mergeCells("A3:G3");
-    sheet.getCell("A3").value = "Update the Status column using the dropdown: Done, Pending or Completed.";
+    sheet.mergeCells("A3:I3");
+    sheet.getCell("A3").value = "Use the same progress statuses as the Command Centre: Need to Start, Pending, Submitted or Draft Mail.";
     sheet.getCell("A3").font = { size: 10, color: { argb: "FF40536B" } };
-    const header = ["Date", "Tender name", "Buyer", "Deadline", "Source", "Tender link", "Status"];
+    const header = ["Date", "Tender name", "Tender number", "Buyer", "Buyer email", "Deadline", "Source", "Tender link", "Progress status"];
     sheet.addRow(header);
     const headerRow = sheet.getRow(4);
     headerRow.font = { bold: true, color: { argb: "FFFFFFFF" } };
@@ -144,29 +155,31 @@ Deno.serve(async (req: Request) => {
       const excelRow = sheet.addRow([
         exportDate,
         row.tender_name,
+        row.tender_number || "",
         row.buyer_name || "",
+        row.tender_email || "",
         dateFmt(row.deadline_at),
         row.source_name || "",
         { text: String(row.source_url), hyperlink: String(row.source_url) },
-        row.status || "Pending",
+        row.web_status || "Need to Start",
       ]);
-      excelRow.getCell(6).font = { color: { argb: "FF0563C1" }, underline: true };
-      excelRow.getCell(7).dataValidation = {
+      excelRow.getCell(8).font = { color: { argb: "FF0563C1" }, underline: true };
+      excelRow.getCell(9).dataValidation = {
         type: "list",
         allowBlank: false,
-        formulae: ['"Done,Pending,Completed"'],
+        formulae: ['"Need to Start,Pending,Submitted,Draft Mail"'],
         showErrorMessage: true,
-        errorTitle: "Choose a checklist status",
-        error: "Select Done, Pending or Completed.",
+        errorTitle: "Choose a progress status",
+        error: "Select Need to Start, Pending, Submitted or Draft Mail.",
       };
-      excelRow.getCell(7).protection = { locked: false };
+      excelRow.getCell(9).protection = { locked: false };
       excelRow.eachCell((cell) => { cell.alignment = { vertical: "top", wrapText: true }; });
     }
     sheet.columns = [
-      { width: 14 }, { width: 42 }, { width: 28 }, { width: 18 },
-      { width: 24 }, { width: 58 }, { width: 18 },
+      { width: 14 }, { width: 42 }, { width: 22 }, { width: 28 }, { width: 32 },
+      { width: 18 }, { width: 24 }, { width: 58 }, { width: 20 },
     ];
-    sheet.autoFilter = { from: "A4", to: "G" + Math.max(4, rows.length + 4) };
+    sheet.autoFilter = { from: "A4", to: "I" + Math.max(4, rows.length + 4) };
     await sheet.protect("", { selectLockedCells: true, selectUnlockedCells: true, autoFilter: true, sort: true });
     const buffer = await workbook.xlsx.writeBuffer();
     const path = exportDate.slice(0, 4) + "/" + exportDate.slice(5, 7) + "/" +
