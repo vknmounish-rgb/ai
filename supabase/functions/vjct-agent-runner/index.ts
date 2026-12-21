@@ -269,9 +269,10 @@ Deno.serve(async (req: Request) => {
     let research: {text:string;citations:Array<{url:string;title:string}>;model:string} | null = null;
     let selectedProvider = "";
     const providers: Array<{name:string;run:()=>Promise<{text:string;citations:Array<{url:string;title:string}>;model:string}>}> = [];
+    // OpenAI is the primary provider for VJCT; free-tier providers remain fallbacks.
+    if (Deno.env.get("OPENAI_API_KEY")) providers.push({ name: "OpenAI", run: () => runOpenAIResearch(prompt, agent.domains) });
     if (Deno.env.get("GEMINI_API_KEY")) providers.push({ name: "Gemini", run: () => runGeminiResearch(prompt) });
     if (Deno.env.get("GROQ_API_KEY")) providers.push({ name: "Groq", run: () => runGroqResearch(prompt) });
-    if (Deno.env.get("OPENAI_API_KEY")) providers.push({ name: "OpenAI", run: () => runOpenAIResearch(prompt, agent.domains) });
     if (!providers.length) throw new Error("No AI provider keys are configured. Add GEMINI_API_KEY, GROQ_API_KEY and/or OPENAI_API_KEY.");
     for (const provider of providers) {
       try {
