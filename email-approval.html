@@ -20,7 +20,7 @@
  <section id="selected" class="panel hidden"></section>
  <div class="layout">
   <section class="panel">
-   <h2 id="formTitle">Prepare an email for approval</h2>
+   <div class="row"><h2 id="formTitle">Prepare an email for approval</h2><button class="btn secondary" id="reconnectZoho" type="button">Reconnect Zoho Mail</button></div>
    <p class="muted">Submitting creates a pending request and sends an approval notification to vjcloudtech@vjct.co.uk. It does not send the external email.</p>
    <form id="draftForm">
     <div class="field"><label for="to">Recipient email</label><input id="to" type="email" maxlength="254" required placeholder="buyer@example.co.uk"></div>
@@ -98,6 +98,7 @@
   finally{busy=false;$('submitDraft').disabled=false;}
  });
  $('cancelEdit').addEventListener('click',clearForm);
+ $('reconnectZoho').addEventListener('click',async()=>{try{const {data,error}=await client().functions.invoke('zoho-mail-oauth',{body:{action:'start'}});if(error)throw error;if(!data?.authorization_url)throw new Error(data?.error||'Zoho authorisation could not be started.');location.assign(data.authorization_url);}catch(e){notice(e.message||String(e),'error');}});
  $('refresh').addEventListener('click',()=>refresh().catch(e=>notice(e.message,'error')));
  $('list').addEventListener('click',e=>{
   const btn=e.target.closest('[data-open]');if(!btn)return;
