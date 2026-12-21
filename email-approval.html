@@ -21,7 +21,7 @@
  <div class="layout">
   <section class="panel">
    <div class="row"><h2 id="formTitle">Prepare an email for approval</h2><button class="btn secondary" id="reconnectZoho" type="button">Reconnect Zoho Mail</button></div>
-   <p class="muted">Submitting creates a pending request and sends an approval notification to vjcloudtech@vjct.co.uk. It does not send the external email.</p>
+   <p class="muted">All outgoing mail is sent from vjcloudtech@vjct.co.uk through the authorised Zoho mailbox. Submitting creates a pending request and sends an approval notification to the same address. It does not send the tender email.</p>
    <form id="draftForm">
     <div class="field"><label for="to">Recipient email</label><input id="to" type="email" maxlength="254" required placeholder="buyer@example.co.uk"></div>
     <div class="field"><label for="subject">Subject</label><input id="subject" maxlength="300" required placeholder="Tender clarification – [reference]"></div>
@@ -74,7 +74,7 @@
  function renderSelected(row,requestedAction){
   selectedId=row.id;const mail=emailOf(row);const isPending=row.status==='pending';
   $('selected').classList.remove('hidden');
-  $('selected').innerHTML='<div class="row"><h2>Review email</h2><span class="pill">'+esc(row.status)+'</span></div><p class="muted">Created '+when(row.created_at)+' · Expires '+when(row.expires_at)+'</p><p><b>To:</b> '+esc(mail.to)+'</p><p><b>Subject:</b> '+esc(mail.subject)+'</p><div class="mail-preview">'+esc(mail.body)+'</div><p class="muted">This approval applies only to the exact recipient, subject and body shown above.</p>'+(isPending?'<div class="actions"><button class="btn" data-decision="approve" data-id="'+esc(row.id)+'">Approve & send</button><button class="btn danger" data-decision="deny" data-id="'+esc(row.id)+'">Deny</button><button class="btn edit" data-edit="'+esc(row.id)+'">Edit draft</button></div>':'')+'';
+  $('selected').innerHTML='<div class="row"><h2>Review email</h2><span class="pill">'+esc(row.status)+'</span></div><p class="muted">Created '+when(row.created_at)+' · Expires '+when(row.expires_at)+'</p><p><b>From:</b> vjcloudtech@vjct.co.uk</p><p><b>To:</b> '+esc(mail.to)+'</p><p><b>Subject:</b> '+esc(mail.subject)+'</p><div class="mail-preview">'+esc(mail.body)+'</div><p class="muted">This approval applies only to the exact recipient, subject and body shown above.</p>'+(isPending?'<div class="actions"><button class="btn" data-decision="approve" data-id="'+esc(row.id)+'">Approve & send</button><button class="btn danger" data-decision="deny" data-id="'+esc(row.id)+'">Deny</button><button class="btn edit" data-edit="'+esc(row.id)+'">Edit draft</button></div>':'')+'';
   if(requestedAction==='edit'&&isPending)fillForm(row);
   if(requestedAction==='approve'&&isPending)notice('Review the full email above, then choose “Approve & send” to confirm. Opening the email link has not sent anything.');
   if(requestedAction==='deny'&&isPending)notice('Review the full email above, then choose “Deny” to confirm. Opening the email link has not rejected anything.');
