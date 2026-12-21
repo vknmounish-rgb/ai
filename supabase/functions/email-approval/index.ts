@@ -195,7 +195,7 @@ Deno.serve(async (req: Request) => {
     if (input.action === "edit") {
       const draft = validateDraft(input.email as Record<string, unknown> || {});
       const old = await db("approval_requests?id=eq." + encodeURIComponent(id) + "&status=eq.pending", "PATCH", {
-        status: "cancelled", reviewed_by: actor, reviewed_at: new Date().toISOString(), updated_at: new Date().toISOString(),
+        status: "superseded", reviewed_by: actor, reviewed_at: new Date().toISOString(), updated_at: new Date().toISOString(),
         execution_result: { decision: "edited", superseded_by_new_version: true, payload_sha256: actualHash },
       });
       if (!Array.isArray(old) || !old.length) return json({ error: "This request was already actioned." }, 409);
@@ -211,23 +211,23 @@ Deno.serve(async (req: Request) => {
     }
     if (input.action === "approve") {
       const claimed = await db("approval_requests?id=eq." + encodeURIComponent(id) + "&status=eq.pending", "PATCH", {
-        status: "approved", reviewed_by: actor, reviewed_at: new Date().toISOString(), updated_at: new Date().toISOString(),
+        status: "sending", reviewed_by: actor, reviewed_at: new Date().toISOString(), updated_at: new Date().toISOString(),
         execution_result: { decision: "approved", payload_sha256: actualHash, approved_at: new Date().toISOString() },
       });
       if (!Array.isArray(claimed) || !claimed.length) return json({ error: "This request was already actioned." }, 409);
       try {
         const sent = await sendZoho(String(original.to), String(original.subject), String(original.body), "plaintext");
         await db("approval_requests?id=eq." + encodeURIComponent(id), "PATCH", {
-          status: "executed", updated_at: new Date().toISOString(),
+          status: "sent", updated_at: new Date().toISOString(),
           execution_result: { decision: "approved_and_sent", payload_sha256: actualHash, provider: "zoho_mail", provider_message_id: sent.messageId, sent_to: original.to, sent_at: new Date().toISOString() },
         }, "return=minimal");
         await audit(id, "approved", actor, actualHash, { recipient: original.to });
         await audit(id, "sent", actor, actualHash, { provider: "zoho_mail", provider_message_id: sent.messageId });
-        return json({ success: true, status: "executed", message: "Approved version sent through Zoho Mail." });
+        return json({ success: true, status: "sent", message: "Approved version sent through Zoho Mail." });
       } catch (error) {
         const message = error instanceof Error ? error.message : "Email sending failed.";
         await db("approval_requests?id=eq." + encodeURIComponent(id), "PATCH", {
-          status: "approved", updated_at: new Date().toISOString(),
+          status: "send_failed", updated_at: new Date().toISOString(),
           execution_result: { decision: "approved_but_not_sent", payload_sha256: actualHash, error: message },
         }, "return=minimal");
         await audit(id, "send_failed", actor, actualHash, { error: message });
