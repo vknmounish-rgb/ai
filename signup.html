@@ -12,7 +12,7 @@
 .panel{margin-top:22px;padding-top:18px;border-top:1px solid var(--line)}
 </style></head>
 <body>
-<nav class="navbar"><div class="container nav-wrap"><a href="/" class="brand"><span class="brand-logo" aria-hidden="true"><svg viewBox="0 0 64 64" role="img"><rect x="8" y="14" width="24" height="24" rx="5"></rect><rect x="32" y="26" width="24" height="24" rx="5"></rect><path d="M32 26V20a6 6 0 0 0-6-6h-6"></path><path d="M32 38v6a6 6 0 0 1-6 6h-6"></path></svg></span><span class="brand-wordmark"><span>VJ</span><span>CLOUDTECH</span></span></a><div class="nav-links"><a href="/">Home</a><a href="about.html">About</a><a href="services.html">Services</a><a href="industries.html">Industries</a><a href="ai-chat.html">AI Assistant</a><a href="contact.html">Contact</a><a href="login.html">Sign in</a><a class="btn" href="signup.html">Create account</a></div></div></nav>
+<nav class="navbar"><div class="container nav-wrap"><a href="/" class="brand"><span class="brand-logo" aria-hidden="true"><svg viewBox="0 0 64 64" role="img"><rect x="8" y="14" width="24" height="24" rx="5"></rect><rect x="32" y="26" width="24" height="24" rx="5"></rect><path d="M32 26V20a6 6 0 0 0-6-6h-6"></path><path d="M32 38v6a6 6 0 0 1-6 6h-6"></path></svg></span><span class="brand-wordmark"><span>VJ</span><span>CLOUDTECH</span></span></a><div class="nav-links"><a href="/">Home</a><a href="about.html">About</a><a href="services.html">Services</a><a href="industries.html">Industries</a><a href="ai-chat.html">AI Assistant</a><a href="contact.html">Contact</a><a class="btn vj-header-login" data-secure-login href="login.html">Login</a></div></div></nav>
 <main class="auth-card"><h1>Create an account</h1>
 <p>Create your password, confirm your email with a one-time code, then choose whether to connect an authenticator app. Authenticator setup is optional.</p>
 <form id="signupForm">
@@ -42,7 +42,7 @@
 </section>
 <p id="status" class="auth-status" role="status" aria-live="polite"></p>
 <p><a href="login.html">Already registered? Sign in</a></p></main>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script><script src="supabase-config.js"></script><script src="supabase-auth.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script><script src="supabase-config.js"></script><script src="supabase-auth.js"></script><script src="profile-menu.js"></script>
 <script>
 (() => {
  const $=id=>document.getElementById(id), form=$('signupForm'), status=$('status');
