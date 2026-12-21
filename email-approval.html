@@ -131,6 +131,16 @@
   $('gate').classList.add('hidden');$('app').classList.remove('hidden');
   await refresh();
   const id=params.get('id'), action=params.get('action');
+  if(params.get('draft')==='1'){
+   const tender=params.get('tender')||'the tender opportunity';
+   const buyer=params.get('buyer')||'Procurement Team';
+   const source=params.get('url')||'';
+   const deadline=params.get('deadline')?new Date(params.get('deadline')).toLocaleDateString('en-GB',{timeZone:'Europe/London'}):'Not recorded';
+   $('to').value='';
+   $('subject').value='Tender enquiry – '+tender;
+   $('body').value='Dear '+buyer+' Team,\\n\\nWe are reviewing the tender opportunity “'+tender+'” and would appreciate your guidance on the following point(s):\\n\\n[Add your specific clarification question or message here.]\\n\\nTender notice: '+source+'\\nSubmission deadline: '+deadline+'\\n\\nThank you for your time. We look forward to hearing from you.\\n\\nKind regards,\\nVJ CloudTech';
+   notice('A tender email draft has been prepared. Add the buyer’s email address and complete the message, then submit it for Director approval. It will not be sent automatically.','ok');
+  }
   if(id){const row=rows.find(x=>x.id===id);if(row)renderSelected(row,action||'');else notice('The linked approval request was not found or is no longer available.','error');}
  }
  start().catch(e=>{$('gate').innerHTML='<h1>Access unavailable</h1><p class="muted">'+esc(e.message||String(e))+'</p><a href="login.html">Sign in</a> · <a href="command-centre.html">Command Centre</a>';});
