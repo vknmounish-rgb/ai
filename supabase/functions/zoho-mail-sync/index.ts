@@ -61,16 +61,28 @@ Deno.serve(async (req: Request) => {
     return json({ error: "Zoho Mail integration credentials are not fully configured." }, 503);
   }
   try {
+    const cronHeader = req.headers.get("x-vjct-cron-secret") || "";
+    let isCron = false;
+    if (cronHeader) {
+      const check = await fetch(PROJECT_URL + "/rest/v1/rpc/validate_vjct_scheduler_secret", {
+        method: "POST",
+        headers: { apikey: SERVICE_KEY, Authorization: "Bearer " + SERVICE_KEY, "Content-Type": "application/json" },
+        body: JSON.stringify({ p_candidate: cronHeader }),
+      });
+      if (check.ok) isCron = (await check.json()) === true;
+    }
     const bearer = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
-    const user = bearer ? await verifyAdmin(bearer) : null;
-    if (!user) return json({ error: "VJCT administrator sign-in required." }, 401);
+    const user = !isCron && bearer ? await verifyAdmin(bearer) : null;
+    if (!isCron && !user) return json({ error: "VJCT administrator sign-in required." }, 401);
 
-    const integrations = await db("integrations?provider=eq.zoho_mail&integration_name=eq.Zoho%20Mail&select=configuration,status");
+    const integrations = await db("integrations?provider=eq.zoho_mail&integration_name=eq.Zoho%20Mail&select=configuration,status,created_by");
     const integration = Array.isArray(integrations) ? integrations[0] : null;
     if (!integration || integration.status !== "connected") {
       return json({ error: "Zoho Mail has not been authorised for the website yet. Connect it from Settings first." }, 409);
     }
     const config = integration.configuration || {};
+    const ownerId = user?.id || integration.created_by;
+    if (!ownerId) return json({ error: "Zoho integration owner is not recorded. Reconnect Zoho Mail." }, 409);
     const refreshRows = await db("rpc/get_vjct_zoho_refresh_token", "POST", {});
     const refreshToken = typeof refreshRows === "string" ? refreshRows : String(refreshRows || "");
     if (!refreshToken || refreshToken === "null") return json({ error: "The secure Zoho refresh token is missing. Reconnect Zoho Mail." }, 409);
@@ -136,7 +148,7 @@ Deno.serve(async (req: Request) => {
         has_attachment: Boolean(message.hasAttachment),
         synced_by: "VJCT Zoho Mail OAuth",
       },
-      owner_id: user.id,
+      owner_id: ownerId,
     })).filter((row) => row.provider_message_id);
 
     if (rows.length) {
