@@ -167,7 +167,7 @@ Deno.serve(async (req: Request) => {
       { width: 24 }, { width: 58 }, { width: 18 },
     ];
     sheet.autoFilter = { from: "A4", to: "G" + Math.max(4, rows.length + 4) };
-    sheet.protect("", { selectLockedCells: true, selectUnlockedCells: true, autoFilter: true, sort: true });
+    await sheet.protect("", { selectLockedCells: true, selectUnlockedCells: true, autoFilter: true, sort: true });
     const buffer = await workbook.xlsx.writeBuffer();
     const path = exportDate.slice(0, 4) + "/" + exportDate.slice(5, 7) + "/" +
       "VJCT-Tender-Checklist-" + exportDate + ".xlsx";
