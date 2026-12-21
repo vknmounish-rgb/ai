@@ -25,7 +25,7 @@
  function renderTasks(){
   const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/London',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
   const todayRows=checklist.filter(t=>t.checklist_date===today);
-  const rows=todayRows.map(t=>{const status=t.web_status||'Need to Start';return '<article class="cc-checklist-item"><div class="cc-checklist-main"><div class="cc-checklist-title-row"><strong>'+esc(t.tender_name)+'</strong></div><div class="cc-checklist-meta"><span>Buyer: '+esc(t.buyer_name||'Not recorded')+'</span><span>Deadline: '+date(t.deadline_at)+'</span><span>Source: '+esc(t.source_name||'Official source')+'</span></div><a class="cc-checklist-source" href="'+esc(t.source_url)+'" target="_blank" rel="noopener noreferrer">Open tender notice ↗</a></div><div class="cc-checklist-actions"><label class="cc-checklist-status-label">Web status<select class="cc-select" data-checklist-status="'+esc(t.id)+'"><option value="Need to Start" '+(status==='Need to Start'?'selected':'')+'>Need to Start</option><option value="Pending" '+(status==='Pending'?'selected':'')+'>Pending</option><option value="Submitted" '+(status==='Submitted'?'selected':'')+'>Submitted</option><option value="Draft Mail" '+(status==='Draft Mail'?'selected':'')+'>Draft Mail</option></select></label>'+(status==='Draft Mail'?'<button type="button" class="cc-button cc-button-outline" data-draft-tender="'+esc(t.id)+'">Prepare email draft ↗</button>':'')+'</div></article>';}).join('');
+  const rows=todayRows.map(t=>{const status=t.web_status||'Need to Start';return '<article class="cc-checklist-item"><div class="cc-checklist-main"><div class="cc-checklist-title-row"><strong>'+esc(t.tender_name)+'</strong></div><div class="cc-checklist-meta"><span>Tender number: '+esc(t.tender_number||'Not recorded')+'</span><span>Send to: '+esc(t.tender_email||'Buyer email needed')+'</span></div></div><div class="cc-checklist-actions"><label class="cc-checklist-status-label">Web status<select class="cc-select" data-checklist-status="'+esc(t.id)+'"><option value="Need to Start" '+(status==='Need to Start'?'selected':'')+'>Need to Start</option><option value="Pending" '+(status==='Pending'?'selected':'')+'>Pending</option><option value="Submitted" '+(status==='Submitted'?'selected':'')+'>Submitted</option><option value="Draft Mail" '+(status==='Draft Mail'?'selected':'')+'>Draft Mail</option></select></label><button type="button" class="cc-button cc-button-outline" data-draft-tender="'+esc(t.id)+'">Draft</button></div></article>';}).join('');
   const history=data.checklistExports.map(x=>'<article class="cc-report"><div><strong>'+esc(x.export_date)+' — Daily tender checklist</strong><small>'+esc(x.row_count)+' tender(s) · Generated '+date(x.created_at)+'</small><button type="button" class="cc-button cc-button-outline" data-action="download-checklist:'+esc(x.storage_path)+'">Download Excel ↗</button></div></article>').join('');
   return heading('Daily Tender Checklist','Track tender progress on the website. These four web-only statuses do not change the daily Excel workbook.')+
    '<div class="cc-checklist-summary"><strong>'+todayRows.filter(t=>(t.web_status||'Need to Start')==='Need to Start').length+' need to start</strong><span>'+todayRows.filter(t=>t.web_status==='Pending').length+' pending · '+todayRows.filter(t=>t.web_status==='Submitted').length+' submitted · '+todayRows.filter(t=>t.web_status==='Draft Mail').length+' draft mail · '+todayRows.length+' total today</span></div>'+
@@ -336,8 +336,27 @@
   if(draft){
    const item=checklist.find(t=>t.id===draft.dataset.draftTender);
    if(!item)return;
-   const params=new URLSearchParams({draft:'1',tender:item.tender_name||'',buyer:item.buyer_name||'',source:item.source_name||'',url:item.source_url||'',deadline:item.deadline_at||''});
-   window.location.assign('email-approval.html?'+params.toString());
+   (async()=>{
+    draft.disabled=true;draft.textContent='Preparing…';
+    try{
+     let recipient=String(item.tender_email||'').trim();
+     if(!recipient){recipient=String(window.prompt('Enter the buyer email address for this tender:')||'').trim();if(!recipient){draft.disabled=false;draft.textContent='Draft';return;}
+      if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(recipient))throw new Error('Enter a valid buyer email address.');
+      const saved=await client().from('tender_checklist_items').update({tender_email:recipient,updated_at:new Date().toISOString()}).eq('id',item.id);
+      if(saved.error)throw saved.error;item.tender_email=recipient;
+     }
+     const tenderNumber=String(item.tender_number||'Not recorded');
+     const subject='Tender enquiry – '+(item.tender_number?item.tender_number+' – ':'')+item.tender_name;
+     const body='Dear '+(item.buyer_name||'Procurement Team')+',\\n\\nWe are reviewing the tender opportunity "'+item.tender_name+'"'+(item.tender_number?' (Tender number: '+item.tender_number+')':'')+' and would appreciate your guidance on the following point(s):\\n\\n[Add your specific clarification question or message here.]\\n\\nTender notice: '+(item.source_url||'Not recorded')+'\\nTender number: '+tenderNumber+'\\nSubmission deadline: '+(item.deadline_at?date(item.deadline_at):'Not recorded')+'\\n\\nThank you for your time.\\n\\nKind regards,\\nVJ CloudTech';
+     const {data:result,error}=await client().functions.invoke('email-approval',{body:{action:'create',email:{to:recipient,subject,body}}});
+     if(error){let message=error.message||'Could not create draft';try{if(error.context?.clone){const d=await error.context.clone().json();message=d.error||message;}}catch{}throw new Error(message);}
+     if(result?.error)throw new Error(result.error);
+     if(result?.notification_sent){alert('Tender email is drafted. An approval notification has been sent to vjcloudtech@vjct.co.uk. Please review and approve it before sending.');}
+     else{alert('Tender email draft saved, but the approval notification could not be sent: '+(result?.notification_error||'Reconnect Zoho Mail.'));}
+     await refresh();
+    }catch(err){alert(err.message||String(err));}
+    finally{draft.disabled=false;draft.textContent='Draft';}
+   })();
    return;
   }
   const b=e.target.closest('[data-action]');if(!b)return;
