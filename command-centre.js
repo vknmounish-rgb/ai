@@ -3,14 +3,14 @@
  const gate=document.getElementById('ccGate'),gateMessage=document.getElementById('ccGateMessage'),loginLink=document.getElementById('ccLoginLink'),app=document.getElementById('ccApp');
  const client=()=>window.VJSecureAuth?.client;
  const AGENTS=[
-  {id:'AGENT-001',key:'uk',name:'UK Government Tender Intelligence',short:'UK Tenders',desc:'UK public procurement notices, eligibility and BID / NO-BID assessment.'},
-  {id:'AGENT-002',key:'global',name:'Global Business Opportunities',short:'Global',desc:'International procurement, partnerships and delivery opportunities.'},
-  {id:'AGENT-003',key:'microsoft',name:'Microsoft Solutions',short:'Microsoft',desc:'Azure, Microsoft 365, Power Platform, Power BI and licensing.'},
-  {id:'AGENT-004',key:'sap',name:'SAP Enterprise Solutions',short:'SAP',desc:'SuccessFactors, payroll, BTP, integration, security and support.'},
-  {id:'AGENT-005',key:'ai',name:'Enterprise AI Solutions',short:'Enterprise AI',desc:'AI automation, governance, compliance, security and pilot projects.'},
-  {id:'AGENT-006',key:'sales',name:'Sales Development',short:'Sales',desc:'Research target accounts, qualify leads and prepare outreach drafts.'},
-  {id:'AGENT-007',key:'marketing',name:'Sales and Marketing',short:'Marketing',desc:'Market research, competitor analysis and content drafts.'},
-  {id:'AGENT-008',key:'email',name:'Email and Business Communications',short:'Email',desc:'Authorised mailbox classification and draft replies; mailbox not connected yet.'}
+  {id:'VJCT-AGENT-001',key:'uk',name:'UK Government Tender Intelligence',short:'UK Tenders',desc:'UK public procurement notices, eligibility and BID / NO-BID assessment.'},
+  {id:'VJCT-AGENT-002',key:'global',name:'Global Business Opportunities',short:'Global',desc:'International procurement, partnerships and delivery opportunities.'},
+  {id:'VJCT-AGENT-003',key:'microsoft',name:'Microsoft Solutions',short:'Microsoft',desc:'Azure, Microsoft 365, Power Platform, Power BI and licensing.'},
+  {id:'VJCT-AGENT-004',key:'sap',name:'SAP Enterprise Solutions',short:'SAP',desc:'SuccessFactors, payroll, BTP, integration, security and support.'},
+  {id:'VJCT-AGENT-005',key:'ai',name:'Enterprise AI Solutions',short:'Enterprise AI',desc:'AI automation, governance, compliance, security and pilot projects.'},
+  {id:'VJCT-AGENT-006',key:'sales',name:'Sales Development',short:'Sales',desc:'Research target accounts, qualify leads and prepare outreach drafts.'},
+  {id:'VJCT-AGENT-007',key:'marketing',name:'Sales and Marketing',short:'Marketing',desc:'Market research, competitor analysis and content drafts.'},
+  {id:'VJCT-AGENT-008',key:'email',name:'Email and Business Communications',short:'Email',desc:'Mailbox triage and draft replies through an approved Zoho connection; sending requires Director approval.'}
  ];
  const COORD={id:'VJCT-ORCHESTRATOR-001',name:'VJCT AI Coordinator',desc:'Coordinates specialist research and shared business intelligence.'};
  const VIEWS=[
@@ -25,22 +25,43 @@
  let checklist=(()=>{try{return JSON.parse(localStorage.getItem(TASKS_KEY)||'[]')}catch{return []}})();
  function saveChecklist(){try{localStorage.setItem(TASKS_KEY,JSON.stringify(checklist));}catch(e){console.warn('Checklist could not be saved locally',e);}}
  function addChecklistItems(agentId,success){
+  if(!success)return;
   const related=data.opportunities.filter(o=>o.agent_id===agentId);
   const report=data.reports.find(r=>r.generated_by_agent===agentId);
   const citations=Array.isArray(report?.content?.citations)?report.content.citations:[];
-  const reportSource=citations.find(c=>/^https:\/\//i.test(String(c.url||c.source_url||'')));
-  const sourceFor=o=>String(o?.source_url||'');
-  const candidates=related.slice(0,3).map(o=>({title:o.title||'Review identified opportunity',url:sourceFor(o),deadline:o.deadline_at||null,foundAt:o.created_at||new Date().toISOString()}));
-  if(candidates.length<3&&reportSource){const u=String(reportSource.url||reportSource.source_url||'');candidates.push({title:'Review source evidence: '+String(reportSource.title||'research source'),url:u,deadline:null,foundAt:report?.generated_at||new Date().toISOString()});}
-  const templates=['Check eligibility, buyer requirements and VJCT fit','Review the tender documents and mandatory submission requirements','Prepare a bid / no-bid recommendation and next steps'];
-  while(candidates.length<3){const base=related[candidates.length%Math.max(related.length,1)];candidates.push({title:templates[candidates.length]+' — '+agentName(agentId),url:sourceFor(base)||String(reportSource?.url||reportSource?.source_url||''),deadline:base?.deadline_at||null,foundAt:report?.generated_at||new Date().toISOString()});}
+  const validUrl=value=>/^https:\/\//i.test(String(value||''));
+  const candidates=related.filter(o=>validUrl(o.source_url)).slice(0,3).map(o=>({
+   title:o.title||'Review identified opportunity',
+   url:o.source_url,
+   sourceName:o.source_name||'Official source notice',
+   deadline:o.deadline_at||null,
+   foundAt:o.created_at||report?.generated_at||new Date().toISOString()
+  }));
+  if(!candidates.length){
+   const source=citations.find(c=>validUrl(c.url||c.source_url));
+   if(source)candidates.push({
+    title:'Review research report: '+String(report?.title||agentName(agentId)),
+    url:String(source.url||source.source_url),
+    sourceName:String(source.title||source.name||'Research source'),
+    deadline:null,
+    foundAt:report?.generated_at||new Date().toISOString()
+   });
+  }
+  if(!candidates.length)return;
   const stamp=new Date().toISOString();
-  checklist=[...candidates.map((c,i)=>({id:stamp+'-'+agentId+'-'+i+'-'+Math.random().toString(36).slice(2,7),agentId,title:c.title,url:c.url,deadline:c.deadline,foundAt:c.foundAt,status:'in_progress',runStatus:success?'completed':'failed'})),...checklist].slice(0,250);
+  const existing=new Set(checklist.filter(t=>t.agentId===agentId).map(t=>t.url));
+  const fresh=candidates.filter(c=>!existing.has(c.url)).map((c,i)=>({
+   id:stamp+'-'+agentId+'-'+i+'-'+Math.random().toString(36).slice(2,7),
+   agentId,title:c.title,url:c.url,sourceName:c.sourceName,deadline:c.deadline,
+   foundAt:c.foundAt,status:'todo',runStatus:'completed'
+  }));
+  if(!fresh.length)return;
+  checklist=[...fresh,...checklist].slice(0,250);
   saveChecklist();
  }
  function renderTasks(){
-  const rows=checklist.map(t=>'<article class="cc-checklist-item '+(t.status==='done'?'is-done':'')+'"><div class="cc-checklist-main"><div class="cc-checklist-title-row"><label class="cc-checklist-check"><input type="checkbox" data-task-done="'+esc(t.id)+'" '+(t.status==='done'?'checked':'')+' aria-label="Mark task done"><span></span></label><strong>'+esc(t.title)+'</strong></div><div class="cc-checklist-meta"><span>Agent: '+esc(agentName(t.agentId))+'</span><span>Deadline: '+(t.deadline?esc(date(t.deadline)):'Not supplied by source')+'</span><span>Found: '+esc(date(t.foundAt))+'</span><span>'+tag(t.status==='done'?'Done':'In progress')+'</span></div>'+(t.url&&/^https:\/\//i.test(t.url)?'<a class="cc-checklist-source" href="'+esc(t.url)+'" target="_blank" rel="noopener noreferrer">Open tender / source ↗</a>':'<span class="cc-checklist-no-source">Tender link not returned by the agent</span>')+'</div><div class="cc-checklist-actions">'+button(t.status==='done'?'Mark in progress':'Done','task-done:'+esc(t.id))+' '+button('Remove','task-remove:'+esc(t.id))+'</div></article>').join('');
-  return heading('Action Checklist','Follow-up work created automatically after each agent run. Changes are saved in this browser.')+'<div class="cc-checklist-summary"><strong>'+checklist.filter(t=>t.status!=='done').length+' in progress</strong><span>'+checklist.filter(t=>t.status==='done').length+' completed · '+checklist.length+' total</span></div>'+(rows?'<div class="cc-checklist-list">'+rows+'</div>':empty('No follow-up tasks yet. Run an agent to create at least three checklist items.'));
+  const rows=checklist.map(t=>'<article class="cc-checklist-item '+(t.status==='done'?'is-done':'')+'"><div class="cc-checklist-main"><div class="cc-checklist-title-row"><label class="cc-checklist-check"><input type="checkbox" data-task-done="'+esc(t.id)+'" '+(t.status==='done'?'checked':'')+' aria-label="Mark task done"><span></span></label><strong>'+esc(t.title)+'</strong></div><div class="cc-checklist-meta"><span>Agent: '+esc(agentName(t.agentId))+'</span><span>Deadline: '+(t.deadline?esc(date(t.deadline)):'Not supplied by source')+'</span><span>Found: '+esc(date(t.foundAt))+'</span><span>'+tag(t.status==='done'?'Done':t.status==='todo'?'To do':'In progress')+'</span></div>'+(t.url&&/^https:\/\//i.test(t.url)?'<a class="cc-checklist-source" href="'+esc(t.url)+'" target="_blank" rel="noopener noreferrer">'+esc(t.sourceName||'Open official source')+' ↗</a>':'<span class="cc-checklist-no-source">Tender link not returned by the agent</span>')+'</div><div class="cc-checklist-actions">'+button(t.status==='done'?'Mark in progress':'Done','task-done:'+esc(t.id))+' '+button('Remove','task-remove:'+esc(t.id))+'</div></article>').join('');
+  return heading('Action Checklist','Only source-backed follow-ups are created. Generic placeholder tasks are not added. Changes are saved in this browser.')+'<div class="cc-checklist-summary"><strong>'+checklist.filter(t=>t.status!=='done').length+' in progress</strong><span>'+checklist.filter(t=>t.status==='done').length+' completed · '+checklist.length+' total</span></div>'+(rows?'<div class="cc-checklist-list">'+rows+'</div>':empty('No source-backed follow-up tasks yet. Tasks appear only when an agent returns a real opportunity or report source.'));
  }
  const runState={active:false,total:0,completed:0,currentId:'',results:[]};
  const $=id=>document.getElementById(id);
@@ -162,7 +183,7 @@
    }).join('')+'</div>';
  }
  function renderOpportunities(key){
-  const idMap={uk:'AGENT-001',global:'AGENT-002',microsoft:'AGENT-003',sap:'AGENT-004',ai:'AGENT-005'};
+  const idMap={uk:'VJCT-AGENT-001',global:'VJCT-AGENT-002',microsoft:'VJCT-AGENT-003',sap:'VJCT-AGENT-004',ai:'VJCT-AGENT-005'};
   const rows=data.opportunities.filter(o=>key==='ai'?o.agent_id===idMap[key]||o.category==='ai':o.agent_id===idMap[key]);
   return heading(VIEWS.find(v=>v[0]===key)[1],'Verified source-backed opportunities and their review status.')+
    (rows.length?'<div class="cc-report-list">'+rows.map(o=>'<article class="cc-report"><div><strong>'+esc(o.title)+'</strong><small>'+esc(o.buyer_or_customer||'Buyer not recorded')+' · '+esc(o.country||'Country unknown')+' · '+tag(o.verification_status)+'</small><small>Deadline: '+date(o.deadline_at)+' · Score: '+esc(o.suitability_score??'Not assessed')+'</small>'+(o.source_url?'<a href="'+esc(o.source_url)+'" target="_blank" rel="noopener noreferrer">Open source notice</a>':'')+'<p>'+esc(o.description||'No description recorded.')+'</p></div></article>').join('')+'</div>':empty('No records for this specialist yet. Run the agent to research current sources; new findings remain unverified until reviewed.'))+
@@ -175,8 +196,8 @@
   return heading('Sales and Marketing','Campaign plans and content drafts. Publishing is not automated.')+(data.campaigns.length?'<div class="cc-report-list">'+data.campaigns.map(c=>'<article class="cc-report"><div><strong>'+esc(c.name)+'</strong><small>'+esc(c.channel)+' · '+esc(c.status)+'</small><p>'+esc(c.content_draft||c.objective||'No draft content.')+'</p></div></article>').join('')+'</div>':empty('No marketing campaigns are recorded. Run Sales and Marketing to create a research report; drafts require Director approval.'));
  }
  function renderEmail(){
-  return heading('Business Email Intelligence','Mailbox records and prepared actions. No mailbox content is fabricated.')+(data.emails.length?'<div class="cc-report-list">'+data.emails.map(e=>'<article class="cc-report"><div><strong>'+esc(e.subject||'(No subject)')+'</strong><small>'+esc(e.sender||'Unknown sender')+' · '+date(e.received_at)+'</small><small>'+esc(e.category||'Uncategorised')+' · '+esc(e.priority)+'</small><p>'+esc(e.summary||'No summary available.')+'</p></div></article>').join('')+'</div>':empty('No mailbox is connected and no email records exist. Connect an authorised mailbox integration before enabling inbox monitoring.'))+
-  '<p class="cc-dialog-foot">Email agent research does not read a mailbox. Incoming email access and outgoing send permissions are not enabled.</p>';
+  return heading('Business Email Intelligence','Mailbox records and prepared actions. No mailbox content is fabricated.')+(data.emails.length?'<div class="cc-report-list">'+data.emails.map(e=>'<article class="cc-report"><div><strong>'+esc(e.subject||'(No subject)')+'</strong><small>'+esc(e.sender||'Unknown sender')+' · '+date(e.received_at)+'</small><small>'+esc(e.category||'Uncategorised')+' · '+esc(e.priority)+'</small><p>'+esc(e.summary||'No summary available.')+'</p></div></article>').join('')+'</div>':empty('No mailbox records have been synchronised into this dashboard yet. Zoho Mail is connected separately to this ChatGPT session; the website needs its own secure Zoho OAuth authorisation before inbox sync can begin.'))+
+  '<p class="cc-dialog-foot">Website mailbox sync is not yet authorised. No emails are being imported here; outgoing messages must remain approval-gated.</p>';
  }
  function renderApprovals(){
   return heading('Approval Centre','Director-only review queue. Approval does not itself send or publish anything.')+(data.approvals.length?'<div class="cc-report-list">'+data.approvals.map(a=>'<article class="cc-report"><div><strong>'+esc(a.title)+'</strong><small>'+esc(a.action_type)+' · '+esc(a.status)+' · '+date(a.created_at)+'</small><p>'+esc(a.description||'No description provided.')+'</p><pre>'+esc(JSON.stringify(a.payload||{},null,2))+'</pre></div>'+(a.status==='pending'?'<div class="cc-agent-actions">'+button('Approve draft','approve:'+a.id)+button('Reject','reject:'+a.id)+'</div>':'')+'</article>').join('')+'</div>':empty('There are no approval requests. Agents cannot execute external actions directly.'));
