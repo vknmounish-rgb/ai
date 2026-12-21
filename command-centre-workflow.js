@@ -2,14 +2,14 @@
   'use strict';
   const ADMIN_EMAIL = 'vjcloudtech@vjct.co.uk';
   const AGENTS = [
-    { id:'AGENT-001', name:'UK Government Tender Intelligence', short:'UK Tenders', detail:'Find a Tender, Contracts Finder, eligibility checks and bid / no-bid research.' },
-    { id:'AGENT-002', name:'Global Business Opportunities', short:'Global', detail:'International procurement, partner research and delivery opportunities.' },
-    { id:'AGENT-003', name:'Microsoft Solutions', short:'Microsoft', detail:'Azure, Microsoft 365, Power Platform, Power BI and licensing opportunities.' },
-    { id:'AGENT-004', name:'SAP Enterprise Solutions', short:'SAP', detail:'SAP SuccessFactors, payroll, BTP, integrations, security and support.' },
-    { id:'AGENT-005', name:'Enterprise AI Solutions', short:'Enterprise AI', detail:'AI automation, governance, compliance, security and pilot projects.' },
-    { id:'AGENT-006', name:'Sales Development', short:'Sales', detail:'Target-account research, lead qualification and outreach drafts.' },
-    { id:'AGENT-007', name:'Sales and Marketing', short:'Marketing', detail:'Market research, competitor analysis and content drafts.' },
-    { id:'AGENT-008', name:'Email and Business Communications', short:'Email', detail:'Business communications research and draft preparation. Mailbox access remains separately authorised.' }
+    { id:'VJCT-AGENT-001', name:'UK Government Tender Intelligence', short:'UK Tenders', detail:'Find a Tender, Contracts Finder, eligibility checks and bid / no-bid research.' },
+    { id:'VJCT-AGENT-002', name:'Global Business Opportunities', short:'Global', detail:'International procurement, partner research and delivery opportunities.' },
+    { id:'VJCT-AGENT-003', name:'Microsoft Solutions', short:'Microsoft', detail:'Azure, Microsoft 365, Power Platform, Power BI and licensing opportunities.' },
+    { id:'VJCT-AGENT-004', name:'SAP Enterprise Solutions', short:'SAP', detail:'SAP SuccessFactors, payroll, BTP, integrations, security and support.' },
+    { id:'VJCT-AGENT-005', name:'Enterprise AI Solutions', short:'Enterprise AI', detail:'AI automation, governance, compliance, security and pilot projects.' },
+    { id:'VJCT-AGENT-006', name:'Sales Development', short:'Sales', detail:'Target-account research, lead qualification and outreach drafts.' },
+    { id:'VJCT-AGENT-007', name:'Sales and Marketing', short:'Marketing', detail:'Market research, competitor analysis and content drafts.' },
+    { id:'VJCT-AGENT-008', name:'Email and Business Communications', short:'Email', detail:'Business communications research and draft preparation. Mailbox access remains separately authorised.' }
   ];
   const mount = document.getElementById('ccWorkflowMount');
   if (!mount) return;
@@ -65,9 +65,9 @@
     const errorTotal = executionRows.reduce((sum,row)=>sum+(Number(row.error_count)||0),0);
     const completedRuns = executionRows.filter(row=>['completed','success'].includes(String(row.status||'').toLowerCase())).length;
     const groups = [
-      {title:'Research & opportunity intelligence',subtitle:'Procurement, markets and sales pipeline',ids:['AGENT-001','AGENT-002','AGENT-006']},
-      {title:'Enterprise technology solutions',subtitle:'Microsoft, SAP and enterprise AI',ids:['AGENT-003','AGENT-004','AGENT-005']},
-      {title:'Growth & business communications',subtitle:'Marketing and approved communications',ids:['AGENT-007','AGENT-008']}
+      {title:'Research & opportunity intelligence',subtitle:'Procurement, markets and sales pipeline',ids:['VJCT-AGENT-001','VJCT-AGENT-002','VJCT-AGENT-006']},
+      {title:'Enterprise technology solutions',subtitle:'Microsoft, SAP and enterprise AI',ids:['VJCT-AGENT-003','VJCT-AGENT-004','VJCT-AGENT-005']},
+      {title:'Growth & business communications',subtitle:'Marketing and approved communications',ids:['VJCT-AGENT-007','VJCT-AGENT-008']}
     ];
     const points = positions();
     const selectedAgent = rows.find(row => row.id === selected) || rows[0];
