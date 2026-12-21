@@ -295,7 +295,10 @@ Deno.serve(async (req: Request) => {
         providerErrors.push(provider.name + ": " + reason.slice(0, 350));
       }
     }
-    if (!research) throw new Error("All configured AI providers failed. " + providerErrors.join(" | "));
+    if (!research) {
+      const missingPrimary = Deno.env.get("OPENAI_API_KEY") ? "" : "OpenAI primary provider was skipped because OPENAI_API_KEY is not configured. ";
+      throw new Error("All configured AI providers failed. " + missingPrimary + providerErrors.join(" | "));
+    }
     const structuredResult = parseStructuredData(research.text);
     const structured = structuredResult.data || {};
     const text = structuredResult.cleanText;
