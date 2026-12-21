@@ -13,7 +13,6 @@ const SCOPES = [
   "ZohoMail.accounts.READ",
   "ZohoMail.folders.READ",
   "ZohoMail.messages.READ",
-  "ZohoMail.messages.CREATE",
 ].join(",");
 const CORS = {
   "Access-Control-Allow-Origin": "https://vjct.co.uk",
