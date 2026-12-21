@@ -50,7 +50,7 @@
  function notice(text,type=''){const el=$('message');el.textContent=text;el.className='notice'+(type?' '+type:'');el.classList.remove('hidden');}
  function clearNotice(){$('message').classList.add('hidden');}
  function emailOf(row){return row.payload?.email||{};}
- function statusText(row){const decision=row.execution_result?.decision;if(decision==='approved_but_not_sent')return 'Approved · send failed — verify the Zoho Sent folder before taking further action';if(row.status==='executed')return 'Sent';if(row.status==='cancelled'&&decision==='edited')return 'Replaced by a new draft';return row.status;}
+ function statusText(row){const decision=row.execution_result?.decision;if(row.status==='send_failed'||decision==='approved_but_not_sent')return 'Approved · send failed — verify the Zoho Sent folder before taking further action';if(row.status==='sent')return 'Sent';if(row.status==='superseded'||(row.status==='cancelled'&&decision==='edited'))return 'Replaced by a new draft';return row.status;}
  function renderList(){
   $('list').innerHTML=rows.length?rows.map(r=>'<article class="item"><strong>'+esc(r.title)+'</strong><small>'+esc(emailOf(r).to||'No recipient')+' · '+when(r.created_at)+'</small><span class="pill">'+esc(statusText(r))+'</span><div class="actions"><button class="btn secondary" data-open="'+esc(r.id)+'">View</button></div></article>').join(''):'<p class="muted">No outgoing email requests yet.</p>';
  }
