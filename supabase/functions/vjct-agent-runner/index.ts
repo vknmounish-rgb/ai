@@ -307,19 +307,24 @@ Deno.serve(async (req: Request) => {
       for (const raw of structured.opportunities as Array<Record<string,unknown>>) {
         const title = String(raw.title || "").trim();
         const sourceUrl = String(raw.source_url || "").trim();
-        if (!title || !/^https:\/\//i.test(sourceUrl)) continue;
+        const sourceName = String(raw.source_name || "").trim();
+        const deadlineRaw = String(raw.deadline_at || "").trim();
+        const deadline = deadlineRaw ? new Date(deadlineRaw) : null;
+        const isSearchPage = /(?:exa\.ai\/search|google\.[^/]+\/search|bing\.com\/search|search\.brave\.com|duckduckgo\.com\/\?q=)/i.test(sourceUrl);
+        // Only save live tenders with a direct source URL, a named source and a future deadline.
+        if (!title || !sourceName || !/^https:\/\//i.test(sourceUrl) || isSearchPage ||
+            !deadline || !Number.isFinite(deadline.getTime()) || deadline.getTime() <= Date.now()) continue;
         const existing = await rest(url, restKey, restToken, "opportunities?source_url=eq." + encodeURIComponent(sourceUrl) + "&select=id");
         if (Array.isArray(existing) && existing.length) continue;
         const row:Record<string,unknown> = {
           agent_id:agentId,title,buyer_or_customer:String(raw.buyer_or_customer || "Buyer not confirmed"),
           description:String(raw.description || ""),category:"public_tender",country:String(raw.country || "UK"),
-          source_name:String(raw.source_name || "Official procurement notice"),source_url:sourceUrl,
-          source_external_id:String(raw.source_external_id || ""),
-          verification_status:"unverified",status:"new",
+          source_name:sourceName,source_url:sourceUrl,source_external_id:String(raw.source_external_id || ""),
+          deadline_at:deadline.toISOString(),verification_status:"unverified",status:"new",
           recommendation:["bid","no_bid","needs_review"].includes(String(raw.recommendation))?String(raw.recommendation):"needs_review",
           evidence:{citations:citations.filter(c=>c.url===sourceUrl),checked_by:"agent research; human verification required"},
         };
-        for (const key of ["published_at","deadline_at","contract_value_min","contract_value_max","currency","suitability_score"]) {
+        for (const key of ["published_at","contract_value_min","contract_value_max","currency","suitability_score"]) {
           if (raw[key] !== undefined && raw[key] !== null && raw[key] !== "") row[key]=raw[key];
         }
         if (user?.id) { row.owner_id=user.id; row.created_by=user.id; }
@@ -329,15 +334,24 @@ Deno.serve(async (req: Request) => {
     if (agentId === "VJCT-AGENT-006" && Array.isArray(structured.leads)) {
       for (const raw of structured.leads as Array<Record<string,unknown>>) {
         const organisation = String(raw.organisation_name || "").trim();
-        if (!organisation) continue;
+        const evidence = Array.isArray(raw.research_evidence)
+          ? (raw.research_evidence as Array<Record<string,unknown>>).filter(item => {
+              const evidenceUrl = String(item.url || "");
+              return /^https:\/\//i.test(evidenceUrl) &&
+                !/(?:exa\.ai\/search|google\.[^/]+\/search|bing\.com\/search|search\.brave\.com|duckduckgo\.com\/\?q=)/i.test(evidenceUrl);
+            })
+          : [];
+        if (!organisation || !evidence.length) continue;
         const existing = await rest(url,restKey,restToken,"sales_leads?organisation_name=eq."+encodeURIComponent(organisation)+"&select=id");
         if (Array.isArray(existing) && existing.length) continue;
         const score = Math.max(0,Math.min(100,Number(raw.qualification_score)||0));
+        const websiteCandidate = String(raw.website || "").trim();
+        const website = /^https:\/\//i.test(websiteCandidate) ? websiteCandidate : null;
         const row:Record<string,unknown> = {
-          organisation_name:organisation,website:raw.website?String(raw.website):null,
+          organisation_name:organisation,website,
           service_interest:String(raw.service_interest || "Technology services"),
           qualification_score:score,pipeline_stage:"research",
-          research_evidence:{sources:Array.isArray(raw.research_evidence)?raw.research_evidence:[],agent_id:agentId},
+          research_evidence:{sources:evidence,agent_id:agentId},
         };
         if (user?.id) { row.owner_id=user.id; row.created_by=user.id; }
         await rest(url,restKey,restToken,"sales_leads","POST",[row]);
