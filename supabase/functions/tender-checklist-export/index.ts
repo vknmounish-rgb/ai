@@ -91,22 +91,34 @@ Deno.serve(async (req: Request) => {
       "&source_url=not.is.null&select=id,title,buyer_or_customer,source_name,source_url,source_external_id,deadline_at&order=deadline_at.asc",
     ) as Array<Record<string, unknown>>;
 
+    const previousRows = await rest(
+      "tender_checklist_items?select=source_url,tender_email,tender_number,checklist_date&order=checklist_date.desc&limit=1000",
+    ) as Array<Record<string, unknown>>;
+    const previousDetails = new Map<string, Record<string, unknown>>();
+    for (const row of previousRows) {
+      const sourceUrl = String(row.source_url || "");
+      if (sourceUrl && !previousDetails.has(sourceUrl)) previousDetails.set(sourceUrl, row);
+    }
+
     const snapshot = opportunities.filter((item) =>
       String(item.source_url || "").startsWith("https://") &&
       String(item.title || "").trim().length > 0
-    ).map((item) => ({
-      checklist_date: exportDate,
-      opportunity_id: item.id,
-      tender_name: String(item.title),
-      buyer_name: String(item.buyer_or_customer || ""),
-      source_name: String(item.source_name || "Official source"),
-      source_url: String(item.source_url),
-      tender_number: String(item.source_external_id || ""),
-      tender_email: null,
-      deadline_at: item.deadline_at || null,
-      status: "Pending",
-      web_status: "Need to Start",
-    }));
+    ).map((item) => {
+      const previous = previousDetails.get(String(item.source_url)) || {};
+      return {
+        checklist_date: exportDate,
+        opportunity_id: item.id,
+        tender_name: String(item.title),
+        buyer_name: String(item.buyer_or_customer || ""),
+        source_name: String(item.source_name || "Official source"),
+        source_url: String(item.source_url),
+        tender_number: String(item.source_external_id || previous.tender_number || ""),
+        tender_email: previous.tender_email || null,
+        deadline_at: item.deadline_at || null,
+        status: "Pending",
+        web_status: "Need to Start",
+      };
+    });
 
     if (snapshot.length) {
       await rest(
