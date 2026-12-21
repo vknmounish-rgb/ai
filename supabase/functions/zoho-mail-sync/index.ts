@@ -34,15 +34,19 @@ async function db(path: string, method = "GET", body?: unknown, prefer = "return
   return raw ? JSON.parse(raw) : null;
 }
 function asArray(payload: any): any[] {
-  if (Array.isArray(payload)) return payload;
-  if (Array.isArray(payload?.data)) return payload.data;
-  if (Array.isArray(payload?.data?.data)) return payload.data.data;
-  return [];
+  const candidates = [
+    payload, payload?.data, payload?.data?.data,
+    payload?.data?.folders, payload?.data?.folder, payload?.data?.messages,
+    payload?.data?.message, payload?.data?.accounts,
+  ];
+  return candidates.find(Array.isArray) || [];
 }
 function isoDate(value: unknown) {
   if (value === null || value === undefined || value === "") return null;
   const number = Number(value);
-  const parsed = Number.isFinite(number) && number > 1000000000000 ? new Date(number) : new Date(String(value));
+  const parsed = Number.isFinite(number)
+    ? new Date(number > 1000000000000 ? number : number > 1000000000 ? number * 1000 : String(value))
+    : new Date(String(value));
   return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
 }
 async function zohoFetch(base: string, path: string, accessToken: string) {
