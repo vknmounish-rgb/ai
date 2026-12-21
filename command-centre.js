@@ -106,7 +106,8 @@
     notifications:'notifications',integrations:'integrations',scheduled_jobs:'jobs',tender_checklist_items:'checklist',tender_checklist_exports:'checklistExports'
    };
    tables.forEach((table,i)=>{data[stateKeyByTable[table]]=results[i];});
-   checklist=data.checklist||[];
+   const londonToday=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/London',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+   checklist=(data.checklist||[]).filter(item=>item.checklist_date===londonToday);
   }finally{
    loadingData=false;$('ccViews')?.removeAttribute('aria-busy');render();
   }
