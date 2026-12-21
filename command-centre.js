@@ -240,7 +240,8 @@
   else if(current==='reports')html=renderReports();
   else if(current==='activity')html=renderActivity();
   else if(current==='settings')html=renderSettings();
-  if(loadErrors.length)html='<div class="cc-notice cc-notice-warning" role="status"><strong>Some Command Centre data could not be loaded.</strong><p>'+esc(loadErrors.join(' · '))+'</p>Other sections remain available; use Refresh after checking access.</div>'+html;\n  if(runState.active||runState.results.length)html=renderRunPanel()+html;
+  if(loadErrors.length)html='<div class="cc-notice cc-notice-warning" role="status"><strong>Some Command Centre data could not be loaded.</strong><p>'+esc(loadErrors.join(' · '))+'</p>Other sections remain available; use Refresh after checking access.</div>'+html;
+  if(runState.active||runState.results.length)html=renderRunPanel()+html;
   $('ccViews').replaceChildren();
   const section=document.createElement('section');section.className='cc-view'+(loadingData?' is-loading-data':'');section.dataset.view=current;section.innerHTML=html;$('ccViews').appendChild(section);
   window.dispatchEvent(new CustomEvent('cc:view-rendered',{detail:{view:current}}));
