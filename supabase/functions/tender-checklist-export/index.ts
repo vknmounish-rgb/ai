@@ -4,7 +4,7 @@ import ExcelJS from "npm:exceljs@4.4.0";
 const PROJECT_URL = Deno.env.get("SUPABASE_URL") || "";
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
 const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") || "";
-const CRON_SECRET = Deno.env.get("VJCT_AGENT_SCHEDULER_SECRET") || "";
+
 const ADMIN_EMAIL = "vjcloudtech@vjct.co.uk";
 const BUCKET = "vjct-tender-checklists";
 const CORS = {
@@ -58,7 +58,15 @@ Deno.serve(async (req: Request) => {
 
   try {
     const cronHeader = req.headers.get("x-vjct-cron-secret") || "";
-    const isCron = Boolean(CRON_SECRET && cronHeader && cronHeader === CRON_SECRET);
+    let isCron = false;
+    if (cronHeader) {
+      const check = await fetch(PROJECT_URL + "/rest/v1/rpc/validate_vjct_scheduler_secret", {
+        method: "POST",
+        headers: { apikey: SERVICE_KEY, Authorization: "Bearer " + SERVICE_KEY, "Content-Type": "application/json" },
+        body: JSON.stringify({ p_candidate: cronHeader }),
+      });
+      if (check.ok) isCron = (await check.json()) === true;
+    }
     if (!isCron) {
       const token = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
       if (!token || !(await verifyAdmin(token))) return json({ error: "Administrator access required." }, 401);
