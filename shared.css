@@ -420,3 +420,5 @@ body{letter-spacing:-.01em}
 .vj-auth-menu[hidden]{display:none}
 .vj-auth-menu-link{display:block;padding:9px 4px;color:#173b72;text-decoration:none;font-weight:600}
 @media(max-width:760px){.nav-wrap{flex-wrap:wrap}.vj-auth-nav{margin-left:auto}.nav-links{width:100%}}
+
+.vj-header-login[hidden],.nav-links [hidden],.vj-auth-menu [hidden]{display:none!important}
