@@ -17,7 +17,7 @@ const AGENTS: Record<string, { name: string; brief: string; domains?: string[] }
   "VJCT-AGENT-005": { name: "Enterprise AI Solutions", brief: "Research commercially realistic enterprise AI automation, governance, compliance, security, agentic workflows and proof-of-concept opportunities. Include buyer problem, likely budget signals, delivery complexity, competitors and pilot proposition." },
   "VJCT-AGENT-006": { name: "Sales Development", brief: "Research potential UK enterprise and SME accounts with publicly evidenced SAP, Microsoft, AI or cloud needs. Use business contact roles and permitted public sources only; avoid personal/sensitive data. Prepare account briefs and outreach drafts only; never contact anyone." },
   "VJCT-AGENT-007": { name: "Sales and Marketing", brief: "Research competitors, UK market demand, positioning and content opportunities for VJCT. Draft practical website, LinkedIn and campaign ideas. Do not invent customer case studies, certifications, delivery history, performance figures or claims." },
-  "VJCT-AGENT-008": { name: "Email and Business Communications", brief: "This agent is not yet connected to an authorised mailbox. Do not claim to have read emails. Research current best practices and prepare the mailbox integration readiness checklist; do not request/store passwords or send email." },
+  "VJCT-AGENT-008": { name: "Email and Business Communications", brief: "Review the authorised Zoho Mail messages supplied in the mailbox context. Classify genuine business enquiries, identify deadlines and follow-ups, summarise important messages, and prepare reply drafts for Director review. If no mailbox records are supplied, state that inbox sync is not yet available. Never send, forward, delete, archive, or mark messages as read." },
 };
 function normaliseAgentId(value: string): string {
   if (/^AGENT-00[1-8]$/.test(value)) return "VJCT-" + value;
@@ -248,6 +248,15 @@ Deno.serve(async (req: Request) => {
   const agentId = normaliseAgentId(body.agent_id);
   if (!AGENTS[agentId]) return json({ error: "Unknown agent or action" }, 400);
   const agent = AGENTS[agentId];
+  let mailboxContext: Array<Record<string,unknown>> = [];
+  if (agentId === "VJCT-AGENT-008") {
+    try {
+      const mailboxRows = await rest(url, restKey, restToken, "email_records?provider=eq.zoho_mail&select=sender,subject,received_at,summary,priority,category&order=received_at.desc&limit=20");
+      if (Array.isArray(mailboxRows)) mailboxContext = mailboxRows;
+    } catch (mailError) {
+      console.warn("Zoho mailbox context could not be loaded:", mailError);
+    }
+  }
   // Respect the agent's enabled flag for scheduled runs. Manual Director runs remain available.
   if (scheduled) {
     const scheduleState = await rest(url, restKey, restToken, "agents?agent_id=eq." + encodeURIComponent(agentId) + "&select=enabled");
@@ -273,6 +282,9 @@ Deno.serve(async (req: Request) => {
       "At the very end append exactly one machine-readable block: <VJCT_STRUCTURED_DATA>{\"opportunities\":[{\"title\":string,\"buyer_or_customer\":string,\"description\":string,\"country\":string,\"source_name\":string,\"source_url\":string,\"source_external_id\":string,\"published_at\":ISO8601|null,\"deadline_at\":ISO8601|null,\"contract_value_min\":number|null,\"contract_value_max\":number|null,\"currency\":string|null,\"suitability_score\":number|null,\"recommendation\":\"bid\"|\"no_bid\"|\"needs_review\"}],\"leads\":[{\"organisation_name\":string,\"website\":string|null,\"service_interest\":string,\"qualification_score\":number,\"research_evidence\":[{\"title\":string,\"url\":string,\"evidence\":string}]}]}</VJCT_STRUCTURED_DATA>. For agent 001 populate opportunities only; for agent 006 populate leads only; for other agents return both arrays empty. Use [] when no verified record exists. Ensure valid JSON and no trailing commas.",
       "Output a concise management report with sections: Executive summary; Top findings (maximum 8); Risks and missing evidence; Recommended internal follow-ups; Sources. In Sources, write one bullet per source in this exact pattern: [Source title](https://full-source-url) — Evidence: one sentence stating what the source supports — How used: one sentence stating exactly how this source informed a finding or check. Never invent source details or claim a page was reviewed if it was not. This is research only: do not contact organisations, send messages, submit bids, publish content or make commitments.",
       agent.domains?.length ? "Prefer authoritative evidence from these domains where relevant: " + agent.domains.join(", ") : "",
+      agentId === "VJCT-AGENT-008"
+        ? "AUTHORISED MAILBOX CONTEXT (up to 20 recent synchronised records): " + JSON.stringify(mailboxContext) + ". Analyse only these supplied records; never invent message contents or claim the mailbox was checked live."
+        : "",
       "Agent brief: " + agent.brief,
       "Research date: " + new Date().toISOString(),
     ].filter(Boolean).join("\n\n");
