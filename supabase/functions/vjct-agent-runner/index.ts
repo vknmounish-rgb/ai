@@ -249,12 +249,43 @@ Deno.serve(async (req: Request) => {
   if (!AGENTS[agentId]) return json({ error: "Unknown agent or action" }, 400);
   const agent = AGENTS[agentId];
   let mailboxContext: Array<Record<string,unknown>> = [];
+  let coordinatorContext: Array<Record<string,unknown>> = [];
   if (agentId === "VJCT-AGENT-008") {
     try {
       const mailboxRows = await rest(url, restKey, restToken, "email_records?provider=eq.zoho_mail&select=sender,subject,received_at,summary,priority,category&order=received_at.desc&limit=20");
       if (Array.isArray(mailboxRows)) mailboxContext = mailboxRows;
     } catch (mailError) {
       console.warn("Zoho mailbox context could not be loaded:", mailError);
+    }
+  }
+  if (agentId === "VJCT-ORCHESTRATOR-001") {
+    try {
+      const specialistIds = Object.keys(AGENTS).filter(id => id !== "VJCT-ORCHESTRATOR-001");
+      const reports = await rest(
+        url, restKey, restToken,
+        "reports?generated_by_agent=in.(" + specialistIds.join(",") + ")&select=generated_by_agent,title,generated_at,content&order=generated_at.desc&limit=16",
+      );
+      if (Array.isArray(reports)) {
+        const seen = new Set<string>();
+        coordinatorContext = reports.filter((row: Record<string,unknown>) => {
+          const id = String(row.generated_by_agent || "");
+          if (!id || seen.has(id)) return false;
+          seen.add(id);
+          return true;
+        }).map((row: Record<string,unknown>) => {
+          const content = row.content && typeof row.content === "object" ? row.content as Record<string,unknown> : {};
+          const citations = Array.isArray(content.citations) ? content.citations.slice(0,4) : [];
+          return {
+            agent_id: row.generated_by_agent,
+            report_title: row.title,
+            generated_at: row.generated_at,
+            summary: String(content.markdown || "").slice(0,2200),
+            sources: citations,
+          };
+        });
+      }
+    } catch (reportError) {
+      console.warn("Coordinator could not load specialist reports:", reportError);
     }
   }
   // Respect the agent's enabled flag for scheduled runs. Manual Director runs remain available.
@@ -284,6 +315,9 @@ Deno.serve(async (req: Request) => {
       agent.domains?.length ? "Prefer authoritative evidence from these domains where relevant: " + agent.domains.join(", ") : "",
       agentId === "VJCT-AGENT-008"
         ? "AUTHORISED MAILBOX CONTEXT (up to 20 recent synchronised records): " + JSON.stringify(mailboxContext) + ". Analyse only these supplied records; never invent message contents or claim the mailbox was checked live."
+        : "",
+      agentId === "VJCT-ORCHESTRATOR-001"
+        ? "SPECIALIST WORKSTREAM CONTEXT: Review the latest available report for each specialist supplied here: " + JSON.stringify(coordinatorContext) + ". Identify missing or stale workstreams, conflicts, urgent deadlines, duplicated opportunities, risks and internal follow-ups. Produce a concise management synthesis. Recommend assignments and owners, but do not claim to have run a specialist, changed a schedule, contacted anyone or completed an external action."
         : "",
       "Agent brief: " + agent.brief,
       "Research date: " + new Date().toISOString(),
