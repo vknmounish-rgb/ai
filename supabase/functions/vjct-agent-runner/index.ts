@@ -19,6 +19,16 @@ const AGENTS: Record<string, { name: string; brief: string; domains?: string[] }
   "VJCT-AGENT-007": { name: "Sales and Marketing", brief: "Research competitors, UK market demand, positioning and content opportunities for VJCT. Draft practical website, LinkedIn and campaign ideas. Do not invent customer case studies, certifications, delivery history, performance figures or claims." },
   "VJCT-AGENT-008": { name: "Email and Business Communications", brief: "This agent is not yet connected to an authorised mailbox. Do not claim to have read emails. Research current best practices and prepare the mailbox integration readiness checklist; do not request/store passwords or send email." },
 };
+function normaliseAgentId(value: string): string {
+  if (/^AGENT-00[1-8]$/.test(value)) return "VJCT-" + value;
+  return value;
+}
+function parseStructuredData(source: string): {data:Record<string,unknown>|null;cleanText:string} {
+  const match = source.match(/<VJCT_STRUCTURED_DATA>\\s*([\\s\\S]*?)\\s*<\\/VJCT_STRUCTURED_DATA>/i);
+  if (!match) return { data:null, cleanText:source };
+  try { return { data:JSON.parse(match[1]), cleanText:source.replace(match[0],"").trim() }; }
+  catch { return { data:null, cleanText:source.replace(match[0],"").trim() }; }
+}
 function json(body: unknown, status = 200) { return new Response(JSON.stringify(body), { status, headers }); }
 function decodeJwtPayload(token: string): Record<string, unknown> {
   const part = token.split(".")[1];
@@ -246,6 +256,9 @@ Deno.serve(async (req: Request) => {
       "Perform fresh web research now. Prioritise current, source-backed opportunities and changes. For each finding provide title, organisation/buyer, country, published/updated date if available, deadline if applicable, value if stated, fit to VJCT, eligibility gaps, risks and direct source URLs.",
       "Separate VERIFIED FACTS, ANALYST ASSESSMENT and UNVERIFIED / NEEDS CHECKING. Never invent deadlines, values, source references or eligibility. Say explicitly when you find no suitable current opportunities.",
       "For procurement, do not give a definitive BID recommendation without tender documents and evidence of VJCT eligibility; use NEEDS REVIEW when evidence is incomplete.",
+      agentId === "VJCT-AGENT-001" ? "TENDER OUTPUT REQUIREMENT: For every live, open, relevant tender, return its exact notice title, contracting authority/buyer, official notice source name, direct canonical notice URL (not a search-results page), notice reference, publication date, closing date/time exactly as published, stated value/currency, geography, eligibility evidence, fit and recommendation (bid/no_bid/needs_review). Only include tenders whose official notice page you actually opened and checked. Exclude closed, expired, cancelled and pipeline-only notices from live opportunities. If none qualify, return an empty opportunities array and say no verified open match was found. Never substitute the Find a Tender homepage for an individual notice link." : "",
+      agentId === "VJCT-AGENT-006" ? "SALES OUTPUT REQUIREMENT: Identify real organisations with public evidence of a relevant need. Return organisation name, website, service interest, evidence-backed qualification score and source URLs. Do not invent named contacts, personal email addresses or customer relationships. These are research leads, not contacted prospects." : "",
+      "At the very end append exactly one machine-readable block: <VJCT_STRUCTURED_DATA>{\\"opportunities\\":[{\\"title\\":string,\\"buyer_or_customer\\":string,\\"description\\":string,\\"country\\":string,\\"source_name\\":string,\\"source_url\\":string,\\"source_external_id\\":string,\\"published_at\\":ISO8601|null,\\"deadline_at\\":ISO8601|null,\\"contract_value_min\\":number|null,\\"contract_value_max\\":number|null,\\"currency\\":string|null,\\"suitability_score\\":number|null,\\"recommendation\\":\\"bid\\"|\\"no_bid\\"|\\"needs_review\\"}],\\"leads\\":[{\\"organisation_name\\":string,\\"website\\":string|null,\\"service_interest\\":string,\\"qualification_score\\":number,\\"research_evidence\\":[{\\"title\\":string,\\"url\\":string,\\"evidence\\":string}]}]}</VJCT_STRUCTURED_DATA>. For agent 001 populate opportunities only; for agent 006 populate leads only; for other agents return both arrays empty. Use [] when no verified record exists. Ensure valid JSON and no trailing commas.",
       "Output a concise management report with sections: Executive summary; Top findings (maximum 8); Risks and missing evidence; Recommended internal follow-ups; Sources. In Sources, write one bullet per source in this exact pattern: [Source title](https://full-source-url) — Evidence: one sentence stating what the source supports — How used: one sentence stating exactly how this source informed a finding or check. Never invent source details or claim a page was reviewed if it was not. This is research only: do not contact organisations, send messages, submit bids, publish content or make commitments.",
       agent.domains?.length ? "Prefer authoritative evidence from these domains where relevant: " + agent.domains.join(", ") : "",
       "Agent brief: " + agent.brief,
@@ -275,6 +288,46 @@ Deno.serve(async (req: Request) => {
     const result = { model: research.model };
 
     const finishedAt = new Date().toISOString();
+    if (agentId === "VJCT-AGENT-001" && Array.isArray(structured.opportunities)) {
+      for (const raw of structured.opportunities as Array<Record<string,unknown>>) {
+        const title = String(raw.title || "").trim();
+        const sourceUrl = String(raw.source_url || "").trim();
+        if (!title || !/^https:\\/\\//i.test(sourceUrl)) continue;
+        const existing = await rest(url, restKey, restToken, "opportunities?source_url=eq." + encodeURIComponent(sourceUrl) + "&select=id");
+        if (Array.isArray(existing) && existing.length) continue;
+        const row:Record<string,unknown> = {
+          agent_id:agentId,title,buyer_or_customer:String(raw.buyer_or_customer || "Buyer not confirmed"),
+          description:String(raw.description || ""),category:"public_tender",country:String(raw.country || "UK"),
+          source_name:String(raw.source_name || "Official procurement notice"),source_url:sourceUrl,
+          source_external_id:String(raw.source_external_id || ""),
+          verification_status:"unverified",status:"new",
+          recommendation:["bid","no_bid","needs_review"].includes(String(raw.recommendation))?String(raw.recommendation):"needs_review",
+          evidence:{citations:citations.filter(c=>c.url===sourceUrl),checked_by:"agent research; human verification required"},
+        };
+        for (const key of ["published_at","deadline_at","contract_value_min","contract_value_max","currency","suitability_score"]) {
+          if (raw[key] !== undefined && raw[key] !== null && raw[key] !== "") row[key]=raw[key];
+        }
+        if (user?.id) { row.owner_id=user.id; row.created_by=user.id; }
+        await rest(url,restKey,restToken,"opportunities","POST",[row]);
+      }
+    }
+    if (agentId === "VJCT-AGENT-006" && Array.isArray(structured.leads)) {
+      for (const raw of structured.leads as Array<Record<string,unknown>>) {
+        const organisation = String(raw.organisation_name || "").trim();
+        if (!organisation) continue;
+        const existing = await rest(url,restKey,restToken,"sales_leads?organisation_name=eq."+encodeURIComponent(organisation)+"&select=id");
+        if (Array.isArray(existing) && existing.length) continue;
+        const score = Math.max(0,Math.min(100,Number(raw.qualification_score)||0));
+        const row:Record<string,unknown> = {
+          organisation_name:organisation,website:raw.website?String(raw.website):null,
+          service_interest:String(raw.service_interest || "Technology services"),
+          qualification_score:score,pipeline_stage:"research",
+          research_evidence:{sources:Array.isArray(raw.research_evidence)?raw.research_evidence:[],agent_id:agentId},
+        };
+        if (user?.id) { row.owner_id=user.id; row.created_by=user.id; }
+        await rest(url,restKey,restToken,"sales_leads","POST",[row]);
+      }
+    }
     await rest(url, restKey, restToken, "reports", "POST", [{
       report_type: agentId === "VJCT-ORCHESTRATOR-001" ? "coordinator_daily" : "agent_research",
       title: agent.name + " — Research Report",
