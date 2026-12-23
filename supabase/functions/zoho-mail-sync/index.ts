@@ -113,8 +113,22 @@ Deno.serve(async (req: Request) => {
     });
     const tokenPayload = await tokenResponse.json();
     if (!tokenResponse.ok || !tokenPayload.access_token) {
-      console.error("Zoho token refresh failed:", tokenPayload.error || tokenResponse.status);
-      return json({ error: "Zoho access could not be refreshed. Reconnect Zoho Mail from Settings." }, 502);
+      const tokenError = String(tokenPayload.error || "");
+      console.error("Zoho token refresh failed:", tokenError || tokenResponse.status);
+      if (["invalid_code", "invalid_grant"].includes(tokenError.toLowerCase())) {
+        try {
+          await db(
+            "integrations?provider=eq.zoho_mail&integration_name=eq.Zoho%20Mail",
+            "PATCH",
+            { status: "error", updated_at: new Date().toISOString() },
+            "return=minimal",
+          );
+        } catch (statusError) {
+          console.error("Could not mark Zoho Mail as requiring reconnection:", statusError);
+        }
+        return json({ error: "The saved Zoho refresh token is no longer valid. Reconnect Zoho Mail from Settings." }, 502);
+      }
+      return json({ error: "Zoho access could not be refreshed. Check the Zoho connection settings and reconnect if needed." }, 502);
     }
 
     const base = String(config.api_domain || "");
