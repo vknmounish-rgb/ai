@@ -184,9 +184,14 @@
   return heading('Sales and Marketing','Campaign plans and content drafts. Publishing is not automated.')+(data.campaigns.length?'<div class="cc-report-list">'+data.campaigns.map(c=>'<article class="cc-report"><div><strong>'+esc(c.name)+'</strong><small>'+esc(c.channel)+' · '+esc(c.status)+'</small><p>'+esc(c.content_draft||c.objective||'No draft content.')+'</p></div></article>').join('')+'</div>':empty('No marketing campaigns are recorded. Run Sales and Marketing to create a research report; drafts require Director approval.'));
  }
  function renderEmail(){
-  const zoho=data.integrations.find(item=>item.provider==='zoho_mail'&&item.status==='connected');
+  const zoho=data.integrations.find(item=>item.provider==='zoho_mail');
+  const zohoConnected=zoho&&zoho.status==='connected';
+  const zohoNeedsReconnect=zoho&&zoho.status==='error';
+  const connectionPanel=zohoConnected
+   ?'<div class="cc-batch-toolbar"><button type="button" class="cc-button cc-primary" data-action="zoho-sync">Sync Zoho inbox</button><span>Last sync: '+date(zoho.last_checked_at)+' · Read-only import</span></div>'
+   :'<div class="cc-notice cc-notice-warning"><strong>'+(zohoNeedsReconnect?'Zoho Mail needs to be reconnected.':'Zoho Mail is not connected to this website.')+'</strong><p>'+(zohoNeedsReconnect?'The previous refresh token was rejected. Reconnect the company mailbox to restore inbox intelligence.':'Connect the company mailbox from this page or Settings & Integrations to enable inbox intelligence.')+'</p><button type="button" class="cc-button cc-primary" data-action="zoho-connect">'+(zohoNeedsReconnect?'Reconnect Zoho Mail':'Connect Zoho Mail')+'</button></div>';
   return heading('Business Email Intelligence','Recent messages synchronised from the separately authorised VJCT Zoho mailbox.')+
-   (zoho?'<div class="cc-batch-toolbar"><button type="button" class="cc-button cc-primary" data-action="zoho-sync">Sync Zoho inbox</button><span>Last sync: '+date(zoho.last_checked_at)+' · Read-only import</span></div>':'<div class="cc-batch-toolbar"><span>Website mailbox OAuth is not yet authorised. Connect Zoho Mail in Settings first.</span></div>')+
+   connectionPanel+
    (data.emails.length?'<div class="cc-report-list">'+data.emails.map(e=>'<article class="cc-report"><div><strong>'+esc(e.subject||'(No subject)')+'</strong><small>'+esc(e.sender||'Unknown sender')+' · '+date(e.received_at)+'</small><small>'+esc(e.category||'Uncategorised')+' · '+esc(e.priority)+'</small><p>'+esc(e.summary||'No preview supplied by Zoho.')+'</p></div></article>').join('')+'</div>':empty('No mailbox records have been synchronised yet. After authorising Zoho, sync the inbox to import recent message details.'))+
    '<p class="cc-dialog-foot">Messages are imported for analysis only. The system does not send, forward, delete, archive or mark messages as read. Drafts and external actions remain subject to Director approval.</p>';
  }
