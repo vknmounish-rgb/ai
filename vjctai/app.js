@@ -44,7 +44,7 @@
       const state=document.createElement("span");state.className="state";state.textContent=p.consent_required?"CONSENT REQUIRED":stateLabel(p.state,p.configured);
       const meta=document.createElement("div");meta.className="meta";
       const window=p.usage&&p.usage[0];
-      meta.textContent=(p.configured?"Connected":(p.consent_required?"Privacy consent required":"Add "+(p.env_key||"provider key")) )+(window?" · "+window.requests_used+" requests · "+(Number(window.input_tokens||0)+Number(window.output_tokens||0)).toLocaleString()+" tokens logged":"")+(p.cooldown_until?" · Retry after "+new Date(p.cooldown_until).toLocaleString("en-GB"):"");
+      meta.textContent=(p.configured?"Connected":(p.consent_required?"Review terms; then set "+(p.consent_env||"consent flag")+"=true":"Add "+(p.env_key||"provider key")) )+(window?" · "+window.requests_used+" requests · "+(Number(window.input_tokens||0)+Number(window.output_tokens||0)).toLocaleString()+" tokens logged":"")+(p.cooldown_until?" · Retry after "+new Date(p.cooldown_until).toLocaleString("en-GB"):"");
       card.append(left,state,meta);providerList.appendChild(card);
     });
     const active=providers.filter(p=>p.configured&&["ready","healthy"].includes(p.state)).length;
