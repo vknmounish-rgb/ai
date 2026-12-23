@@ -24,13 +24,26 @@ function normaliseAgentId(value: string): string {
   return value;
 }
 function parseStructuredData(source: string): {data:Record<string,unknown>|null;cleanText:string} {
-  // Accept both the preferred XML-like marker and the fenced format some
-  // models use despite the explicit output instruction.
-  const match = source.match(/<VJCT_STRUCTURED_DATA>\\s*([\\s\\S]*?)\\s*<\\/VJCT_STRUCTURED_DATA>/i)
-    || source.match(/```VJCT_STRUCTURED_DATA\\s*([\\s\\S]*?)\\s*```/i);
-  if (!match) return { data:null, cleanText:source };
-  try { return { data:JSON.parse(match[1]), cleanText:source.replace(match[0],"").trim() }; }
-  catch { return { data:null, cleanText:source.replace(match[0],"").trim() }; }
+  const openTag = "<VJCT_STRUCTURED_DATA>";
+  const closeTag = "</VJCT_STRUCTURED_DATA>";
+  let start = source.indexOf(openTag);
+  let end = start >= 0 ? source.indexOf(closeTag, start + openTag.length) : -1;
+  let block = "";
+  let payload = "";
+  if (start >= 0 && end > start) {
+    block = source.slice(start, end + closeTag.length);
+    payload = source.slice(start + openTag.length, end).trim();
+  } else {
+    const marker = String.fromCharCode(96).repeat(3) + "VJCT_STRUCTURED_DATA";
+    const fence = String.fromCharCode(96).repeat(3);
+    start = source.indexOf(marker);
+    end = start >= 0 ? source.indexOf(fence, start + marker.length) : -1;
+    if (start < 0 || end < 0) return { data:null, cleanText:source };
+    block = source.slice(start, end + fence.length);
+    payload = source.slice(start + marker.length, end).trim();
+  }
+  try { return { data:JSON.parse(payload), cleanText:source.replace(block,"").trim() }; }
+  catch { return { data:null, cleanText:source.replace(block,"").trim() }; }
 }
 function json(body: unknown, status = 200) { return new Response(JSON.stringify(body), { status, headers }); }
 function decodeJwtPayload(token: string): Record<string, unknown> {
