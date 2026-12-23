@@ -17,7 +17,7 @@
   ['overview','Executive Overview'],['agents','All AI Agents'],['tasks','Action Checklist'],
   ['microsoft','Microsoft Projects'],['sap','SAP Projects'],['ai','Enterprise AI Projects'],['sales','Sales Pipeline'],
   ['marketing','Sales and Marketing'],['email','Business Email Intelligence'],['approvals','Approval Centre'],
-  ['reports','Reports and Analytics'],['activity','Agent Activity Logs'],['settings','Settings and Integrations']
+  ['reports','Reports and Analytics'],['settings','Settings and Integrations']
  ];
  // Keep the primary navigation focused on the workspace areas used every day.
  // Specialist project/pipeline views remain available internally but are not
@@ -25,9 +25,9 @@
  const NAV_VIEWS=[
   ['overview','Overview'],['agents','Agents'],['tasks','Action Checklist'],
   ['email','Business Email Intelligence'],['approvals','Approval Centre'],
-  ['reports','Reports'],['activity','Activity Logs'],['settings','Settings & Integrations']
+  ['reports','Reports'],['settings','Settings & Integrations']
  ];
- const data={agents:[],executions:[],opportunities:[],approvals:[],leads:[],emails:[],reports:[],logs:[],campaigns:[],notifications:[],integrations:[],jobs:[],checklistExports:[]};
+ const data={agents:[],executions:[],opportunities:[],approvals:[],leads:[],emails:[],reports:[],campaigns:[],notifications:[],integrations:[],jobs:[],checklistExports:[]};
  let current='overview',busy=false,loadingData=false,loadErrors=[];
  let checklist=[];
  function renderTasks(){
@@ -105,12 +105,12 @@
  async function refresh(){
   loadingData=true;render();$('ccViews')?.setAttribute('aria-busy','true');
   try{
-   const tables=['agents','agent_executions','opportunities','approval_requests','sales_leads','email_records','reports','agent_logs','marketing_campaigns','notifications','integrations','scheduled_jobs','tender_checklist_items','tender_checklist_exports'];
+   const tables=['agents','agent_executions','opportunities','approval_requests','sales_leads','email_records','reports','marketing_campaigns','notifications','integrations','scheduled_jobs','tender_checklist_items','tender_checklist_exports'];
    const results=await Promise.allSettled(tables.map(t=>query(t,t==='agents'?'agent_id.asc':t==='opportunities'?'deadline_at.asc':t==='reports'?'generated_at.desc':'created_at.desc')));
    const stateKeyByTable={
     agents:'agents',agent_executions:'executions',opportunities:'opportunities',
     approval_requests:'approvals',sales_leads:'leads',email_records:'emails',
-    reports:'reports',agent_logs:'logs',marketing_campaigns:'campaigns',
+    reports:'reports',marketing_campaigns:'campaigns',
     notifications:'notifications',integrations:'integrations',scheduled_jobs:'jobs',tender_checklist_items:'checklist',tender_checklist_exports:'checklistExports'
    };
    loadErrors=[];
@@ -224,9 +224,6 @@
      (sources.length?'<section class="cc-report-sources"><h4>Sources · '+sources.length+'</h4><div class="cc-source-list">'+sources.map(s=>{const u=String(s.url||s.source_url||'');if(!/^https:\/\//i.test(u))return '';const title=s.title||s.name||u;const description=s.description||s.snippet||s.summary||s.what_it_contains||'';const action=s.action_taken||s.how_used||s.used_for||s.relevance||'';return '<article class="cc-source-item"><div><a href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">'+esc(title)+'</a><small>'+esc(u)+'</small></div>'+(description?'<p><strong>Source information:</strong> '+esc(description)+'</p>':'<p><strong>Source information:</strong> No source description was saved with this citation.</p>')+(action?'<p><strong>How the agent used it:</strong> '+esc(action)+'</p>':'<p><strong>How the agent used it:</strong> No source-specific action note was returned. Check the findings in the report above.</p>')+'</article>';}).join('')+'</div></section>':'<section class="cc-report-sources"><h4>Sources</h4><p>No source links were saved with this report. Treat its findings as unverified until the sources are added.</p></section>')+'</details></article>';
    }).join('')+'</div>':empty('No reports have been generated yet. Run one agent or use Run all agents to create a complete research set.'));
  }
- function renderActivity(){
-  return heading('Agent Activity Logs','Execution history and system events from the backend.')+(data.executions.length?'<div class="cc-report-list">'+data.executions.map(e=>'<article class="cc-report"><div><strong>'+esc(e.agent_id)+' · '+esc(e.status)+'</strong><small>'+esc(e.trigger_type)+' · '+date(e.created_at)+'</small><p>'+esc(e.summary||'No summary')+'</p></div></article>').join('')+'</div>':empty('No execution history is available.'));
- }
  function renderSettings(){
   const scheduleRows=data.jobs.length?data.jobs.map(job=>'<article class="cc-setting"><strong>'+esc(job.job_name)+'</strong><small>'+esc(job.last_status||'System-managed schedule')+'</small><small>Reference record: '+(job.enabled?'Enabled':'Disabled')+' · Timezone: '+esc(job.timezone||'Europe/London')+'</small></article>').join(''):empty('No scheduled-job records were returned by the database.');
   const agentRows=data.agents.filter(a=>AGENTS.some(def=>def.id===a.agent_id)).map(agent=>'<article class="cc-setting" data-agent-card="'+esc(agent.agent_id)+'"><strong>'+esc(agent.name)+'</strong><small>'+esc(agent.agent_id)+'</small><small>Scheduled window: daily, staggered between 08:00 and 08:35 UK time · '+esc(agent.timezone||'Europe/London')+'</small><label style="display:flex;align-items:center;gap:9px;margin-top:12px;color:#354960;font-size:.8rem"><input type="checkbox" data-agent-field="enabled" '+(agent.enabled?'checked':'')+'> Allow scheduled runs</label><div style="margin-top:12px">'+button('Save availability','save-agent:'+agent.agent_id,'cc-button cc-primary')+'</div></article>').join('');
@@ -252,7 +249,6 @@
   else if(current==='email')html=renderEmail();
   else if(current==='approvals')html=renderApprovals();
   else if(current==='reports')html=renderReports();
-  else if(current==='activity')html=renderActivity();
   else if(current==='settings')html=renderSettings();
   if(loadErrors.length)html='<div class="cc-notice cc-notice-warning" role="status"><strong>Some Command Centre data could not be loaded.</strong><p>'+esc(loadErrors.join(' · '))+'</p>Other sections remain available; use Refresh after checking access.</div>'+html;
   if(runState.active||runState.results.length)html=renderRunPanel()+html;
@@ -298,6 +294,9 @@
    }
    runState.completed+=1;render();
    await refresh().catch(()=>{});if(agent.id==='VJCT-AGENT-001'&&runState.results[runState.results.length-1].ok){try{await generateDailyTenderChecklist();}catch(e){alert('Tender research completed, but the daily Excel checklist could not be generated: '+(e.message||String(e)));}}
+   // Groq's free organisation quota is 8,000 TPM. Leave a full minute between
+   // agents so the next run starts in a fresh token window instead of failing 429.
+   if(runState.completed<runState.total)await new Promise(resolve=>window.setTimeout(resolve,60000));
   }
   runState.active=false;runState.currentId='';busy=false;
   if(current!=='overview')setView('overview');else render();
