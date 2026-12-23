@@ -88,7 +88,7 @@ Deno.serve(async (req: Request) => {
     const opportunities = await rest(
       "opportunities?agent_id=eq.VJCT-AGENT-001&deadline_at=gt." +
       encodeURIComponent(new Date().toISOString()) +
-      "&source_url=not.is.null&select=id,title,buyer_or_customer,source_name,source_url,source_external_id,deadline_at&order=deadline_at.asc",
+      "&verification_status=eq.verified&source_url=not.is.null&select=id,title,buyer_or_customer,source_name,source_url,source_external_id,deadline_at&order=deadline_at.asc",
     ) as Array<Record<string, unknown>>;
 
     const previousRows = await rest(
