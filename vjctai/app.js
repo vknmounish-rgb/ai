@@ -41,10 +41,10 @@
       const left=document.createElement("div");
       const title=document.createElement("strong");title.textContent=p.label;left.appendChild(title);
       const detail=document.createElement("small");detail.textContent=p.model+" · "+(p.access==="recurring_free"?"Recurring free":p.access==="limited_free"?"Limited free":"Trial credit");left.appendChild(detail);
-      const state=document.createElement("span");state.className="state";state.textContent=stateLabel(p.state,p.configured);
+      const state=document.createElement("span");state.className="state";state.textContent=p.consent_required?"CONSENT REQUIRED":stateLabel(p.state,p.configured);
       const meta=document.createElement("div");meta.className="meta";
       const window=p.usage&&p.usage[0];
-      meta.textContent=(p.configured?"Connected":"Add "+p.envKey||"")+(window?" · "+window.requests_used+" requests · "+(Number(window.input_tokens||0)+Number(window.output_tokens||0)).toLocaleString()+" tokens logged":"")+(p.cooldown_until?" · Retry after "+new Date(p.cooldown_until).toLocaleString("en-GB"):"");
+      meta.textContent=(p.configured?"Connected":(p.consent_required?"Privacy consent required":"Add "+(p.env_key||"provider key")) )+(window?" · "+window.requests_used+" requests · "+(Number(window.input_tokens||0)+Number(window.output_tokens||0)).toLocaleString()+" tokens logged":"")+(p.cooldown_until?" · Retry after "+new Date(p.cooldown_until).toLocaleString("en-GB"):"");
       card.append(left,state,meta);providerList.appendChild(card);
     });
     const active=providers.filter(p=>p.configured&&["ready","healthy"].includes(p.state)).length;
