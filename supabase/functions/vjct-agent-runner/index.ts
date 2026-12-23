@@ -177,7 +177,7 @@ async function searchTavilyForAgent(agentId:string): Promise<Array<Record<string
       query,
       search_depth:"basic",
       topic:"general",
-      max_results:5,
+      max_results:8,
       include_answer:false,
       include_raw_content:false,
       include_images:false,
@@ -863,11 +863,12 @@ Deno.serve(async (req: Request) => {
         .replace(/none are open-competitive UK tenders at present/gi, "the verified records in this run are EU-issued notices")
         .replace(/No UK-based competition is currently available/gi, "No UK-issued competition was verified in this run")
       : text;
-    const reportText = agentId === "VJCT-AGENT-001" && tedTenderContext.length
+    let reportText = agentId === "VJCT-AGENT-001" && tedTenderContext.length
       ? tenderSafeText + "\\n\\n## Verified active TED tender opportunities\\n" +
         tedTenderContext.map((item,index)=>"- **"+String(item.title)+"** — "+String(item.buyer)+", "+String(item.country)+"; closing date "+String(item.deadline_at).slice(0,10)+"; GPA covered, participation not reserved; SME suitability "+(item.sme_suitable===null?"not stated":item.sme_suitable?"yes":"no")+". [Official TED notice]("+String(item.source_url)+")").join("\\n") +
         "\\n\\nThese notices are active competitions with future deadlines. GPA coverage is marked yes and reserved participation none; UK supplier access still depends on the contract's covered service, threshold, lot rules and qualification requirements. Review each notice before deciding to bid."
       : text;
+    let savedSalesLeadCount = 0;
     if (agentId === "VJCT-AGENT-006" && Array.isArray(structured.leads)) {
       for (const raw of structured.leads as Array<Record<string,unknown>>) {
         const organisation = String(raw.organisation_name || "").trim();
@@ -879,23 +880,26 @@ Deno.serve(async (req: Request) => {
         if (!organisation || !evidence.length) continue;
         const existing = await rest(url,restKey,restToken,"sales_leads?organisation_name=eq."+encodeURIComponent(organisation)+"&select=id");
         if (Array.isArray(existing) && existing.length) continue;
-        const score = Math.max(0,Math.min(100,Number(raw.qualification_score)||0));
+        const rawScore = Math.max(0,Math.min(100,Number(raw.qualification_score)||0));
+        const score = evidence.some(item=>item.signal_type==="general_fit") ? Math.min(55,rawScore) : rawScore;
         const websiteCandidate = String(raw.website || "").trim();
         const website = /^https:\/\//i.test(websiteCandidate) ? websiteCandidate : null;
         const row:Record<string,unknown> = {
           organisation_name:organisation,website,
           service_interest:serviceInterest,
           qualification_score:score,pipeline_stage:"research",
-          research_evidence:{sources:evidence,agent_id:agentId,verification_status:"verified"},
+          research_evidence:{sources:evidence,agent_id:agentId,verification_status:"source_verified",signal_type:evidence.some(item=>item.signal_type==="recent_buying_trigger")?"recent_buying_trigger":"general_fit"},
         };
         if (user?.id) { row.owner_id=user.id; row.created_by=user.id; }
         await rest(url,restKey,restToken,"sales_leads","POST",[row]);
+        savedSalesLeadCount += 1;
       }
+      reportText += "\\n\\n**Pipeline validation:** " + savedSalesLeadCount + " prospect(s) were saved after direct source-page verification. Candidates without a reachable source or a clear service-fit signal were not added. General-fit prospects are not labelled as actively buying.";
     }
     await rest(url, restKey, restToken, "reports", "POST", [{
       report_type: agentId === "VJCT-ORCHESTRATOR-001" ? "coordinator_daily" : "agent_research",
       title: agent.name + " — Research Report",
-      content: { markdown: reportText, citations, model: result.model || "unknown", provider: selectedProvider, email_approvals: emailApprovalResults, tender_opportunities: tedTenderContext },
+      content: { markdown: reportText, citations, model: result.model || "unknown", provider: selectedProvider, email_approvals: emailApprovalResults, tender_opportunities: tedTenderContext, sales_leads_saved:savedSalesLeadCount },
       verification_notes: ["Web research executed by " + selectedProvider + " with provider search grounding.", "All findings require human verification before commercial decisions."],
       generated_by_agent: agentId,
       generated_at: finishedAt,
@@ -903,7 +907,7 @@ Deno.serve(async (req: Request) => {
     }]);
     await rest(url, restKey, restToken, "agent_executions?id=eq." + encodeURIComponent(executionId || "") , "PATCH", {
       status: "completed", completed_at: finishedAt, summary: reportText.slice(0, 1200),
-      result: { markdown: reportText, citations, email_approvals: emailApprovalResults, tender_opportunities: tedTenderContext }, items_found: citations.length + emailApprovalResults.length, items_verified: tedTenderContext.length, error_count: emailApprovalResults.filter(item => item.status === "error").length,
+      result: { markdown: reportText, citations, email_approvals: emailApprovalResults, tender_opportunities: tedTenderContext, sales_leads_saved:savedSalesLeadCount }, items_found: citations.length + emailApprovalResults.length + savedSalesLeadCount, items_verified:agentId==="VJCT-AGENT-001"?tedTenderContext.length:agentId==="VJCT-AGENT-006"?savedSalesLeadCount:0, error_count: emailApprovalResults.filter(item => item.status === "error").length,
     });
     await rest(url, restKey, restToken, "agents?agent_id=eq." + encodeURIComponent(agentId), "PATCH", {
       status: "configured", last_execution_at: finishedAt,
@@ -912,7 +916,7 @@ Deno.serve(async (req: Request) => {
       execution_id: executionId, agent_id: agentId, level: "info", event_type: "research_completed",
       message: "Web research completed. Findings are unverified until reviewed.", metadata: { citation_count: citations.length, provider: selectedProvider, model: result.model || "unknown" },
     }]);
-    return json({ ok: true, execution_id: executionId, report: reportText, citations, provider: selectedProvider, model: result.model || "unknown", tender_count:tedTenderContext.length, saved_tender_count:savedTenderCount, email_approvals:emailApprovalResults });
+    return json({ ok: true, execution_id: executionId, report: reportText, citations, provider: selectedProvider, model: result.model || "unknown", tender_count:tedTenderContext.length, saved_tender_count:savedTenderCount, sales_leads_saved:savedSalesLeadCount, email_approvals:emailApprovalResults });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Research failed";
     if (executionId) {
