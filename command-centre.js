@@ -19,6 +19,14 @@
   ['marketing','Sales and Marketing'],['email','Business Email Intelligence'],['approvals','Approval Centre'],
   ['reports','Reports and Analytics'],['activity','Agent Activity Logs'],['settings','Settings and Integrations']
  ];
+ // Keep the primary navigation focused on the workspace areas used every day.
+ // Specialist project/pipeline views remain available internally but are not
+ // exposed as duplicate top-level tabs.
+ const NAV_VIEWS=[
+  ['overview','Overview'],['agents','Agents'],['tasks','Action Checklist'],
+  ['email','Business Email Intelligence'],['approvals','Approval Centre'],
+  ['reports','Reports'],['activity','Activity Logs'],['settings','Settings & Integrations']
+ ];
  const data={agents:[],executions:[],opportunities:[],approvals:[],leads:[],emails:[],reports:[],logs:[],campaigns:[],notifications:[],integrations:[],jobs:[],checklistExports:[]};
  let current='overview',busy=false,loadingData=false,loadErrors=[];
  let checklist=[];
@@ -416,18 +424,30 @@
  function buildNavigation(){
   const tabBar=document.querySelector('.cc-tabs');
   if(tabBar){
-   // Expose every implemented workspace view. Previously only Overview, Agents and
-   // Reports were visible, leaving Settings & Integrations (including Zoho setup)
-   // inaccessible from the website UI.
-   VIEWS.forEach(([view,label])=>{
+   const allowed=new Set(NAV_VIEWS.map(([view])=>view));
+   // Remove redundant specialist links that previously appeared beside Agents.
+   tabBar.querySelectorAll('.cc-tab[data-view]').forEach(tab=>{
+    if(!allowed.has(tab.dataset.view))tab.remove();
+   });
+   NAV_VIEWS.forEach(([view,label])=>{
     let tab=tabBar.querySelector('[data-view="'+view+'"]');
     if(!tab){
      tab=document.createElement('button');
      tab.type='button';
      tab.className='cc-tab';
      tab.dataset.view=view;
-     tab.textContent=label==='Settings and Integrations'?'Settings & Integrations':label;
      tabBar.appendChild(tab);
+    }
+    if(view==='settings'){
+     tab.classList.add('cc-tab-settings');
+     tab.setAttribute('aria-label','Settings & Integrations');
+     tab.title='Settings & Integrations';
+     tab.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 8.1a3.9 3.9 0 1 0 0 7.8 3.9 3.9 0 0 0 0-7.8Z"/><path d="m19.4 13.5 1.1.9-1.1 1.9-1.4-.5a7.8 7.8 0 0 1-1.3.8l-.2 1.5h-2.2l-.4-1.5a7.8 7.8 0 0 1-1.5 0l-.7 1.3-2-.9.3-1.5a7.8 7.8 0 0 1-1-1.2l-1.5.1-.6-2.1 1.3-.8a7.8 7.8 0 0 1-.1-1.5l-1.3-.7.8-2 1.5.3a7.8 7.8 0 0 1 1.2-1l-.1-1.5 2.1-.6.8 1.3a7.8 7.8 0 0 1 1.5-.1l.7-1.3 2 .8-.3 1.5a7.8 7.8 0 0 1 1 1.2l1.5-.1.6 2.1-1.3.8a7.8 7.8 0 0 1 .1 1.5Z"/></svg><span class="cc-visually-hidden">Settings & Integrations</span>';
+    }else{
+     tab.classList.remove('cc-tab-settings');
+     tab.removeAttribute('aria-label');
+     tab.removeAttribute('title');
+     tab.textContent=label;
     }
    });
   }
