@@ -141,7 +141,7 @@ async function runGeminiResearch(prompt: string): Promise<{text:string;citations
   return { text, citations, model: String(result.model || model) };
 }
 
-async function runGroqResearch(prompt: string): Promise<{text:string;citations:Array<{url:string;title:string}>;model:string}> {
+async function runGroqResearch(prompt: string, useBrowserSearch = true): Promise<{text:string;citations:Array<{url:string;title:string}>;model:string}> {
   const apiKey = Deno.env.get("GROQ_API_KEY") || "";
   if (!apiKey) throw new Error("GROQ_API_KEY is not configured.");
   const model = Deno.env.get("GROQ_AGENT_MODEL") || "openai/gpt-oss-20b";
@@ -154,12 +154,11 @@ async function runGroqResearch(prompt: string): Promise<{text:string;citations:A
       body: JSON.stringify({
         model,
         messages: [{ role: "user", content: prompt }],
-        tools: [{ type: "browser_search" }],
-        tool_choice: "required",
+        ...(useBrowserSearch ? { tools: [{ type: "browser_search" }], tool_choice: "required" } : {}),
         reasoning_effort: "low",
         temperature: 1,
         // Keep the reservation below Groq's 8,000 TPM free-tier ceiling.
-        max_completion_tokens: 2500,
+        max_completion_tokens: useBrowserSearch ? 2500 : 1800,
         stream: false
       })
     });
@@ -217,6 +216,40 @@ async function runOpenAIResearch(prompt: string, domains?: string[]): Promise<{t
   const citations = output.flatMap((item: any) => item.type === "message" ? (item.content || []).flatMap((c: any) => c.annotations || []).filter((a: any) => a.type === "url_citation").map((a: any) => ({ url: a.url, title: a.title })) : []);
   return { text, citations, model: String(result.model || model) };
 }
+
+async function runGroqEmailDrafts(records: Array<Record<string,unknown>>): Promise<Array<Record<string,unknown>>> {
+  const apiKey = Deno.env.get("GROQ_API_KEY") || "";
+  if (!apiKey || !records.length) return [];
+  const prompt = [
+    "You are VJCT's mailbox reply-drafting assistant. Use only the supplied email records; do not use web search.",
+    "Return ONLY a JSON object with this exact shape: {\\"email_drafts\\":[{\\"source_email_id\\":string,\\"to\\":string,\\"subject\\":string,\\"body\\":string}]}",
+    "Create at most 3 replies, and only where the supplied summary clearly shows a message that needs a response. Ignore no-reply, newsletter, bulk marketing, LinkedIn/security alerts, internal/admin messages and the Director's own messages.",
+    "source_email_id must exactly match a supplied record id. to must exactly match that same record's sender email address. Never guess or construct addresses. Subject must start with Re: and preserve the original topic.",
+    "Never claim VJCT has customers, a strong track record, certifications, staff, partner status or delivery capacity unless the supplied message itself establishes it. Do not promise prices, deadlines, bids or outcomes. Ask for missing information. If no safe reply is justified, return an empty email_drafts array.",
+    "These are approval requests only. No email is sent.",
+    "Mailbox records: " + JSON.stringify(records),
+  ].join("\\n\\n");
+  const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+    method: "POST",
+    headers: { "Authorization": "Bearer " + apiKey, "Content-Type": "application/json" },
+    signal: AbortSignal.timeout(30000),
+    body: JSON.stringify({
+      model: Deno.env.get("GROQ_AGENT_MODEL") || "openai/gpt-oss-20b",
+      messages: [{ role: "user", content: prompt }],
+      response_format: { type: "json_object" },
+      reasoning_effort: "low",
+      temperature: 0.2,
+      max_completion_tokens: 1200,
+      stream: false,
+    }),
+  });
+  if (!response.ok) await readProviderError(response, "Groq email drafting");
+  const result = await response.json();
+  const raw = String(result?.choices?.[0]?.message?.content || "{}");
+  const parsed = JSON.parse(raw);
+  return Array.isArray(parsed.email_drafts) ? parsed.email_drafts.slice(0,3) : [];
+}
+
 
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get("origin");
@@ -384,7 +417,7 @@ Deno.serve(async (req: Request) => {
     // OpenAI is the primary provider for VJCT; free-tier providers remain fallbacks.
     if (Deno.env.get("OPENAI_API_KEY")) providers.push({ name: "OpenAI", run: () => runOpenAIResearch(prompt, agent.domains) });
     if (Deno.env.get("GEMINI_API_KEY")) providers.push({ name: "Gemini", run: () => runGeminiResearch(prompt) });
-    if (Deno.env.get("GROQ_API_KEY")) providers.push({ name: "Groq", run: () => runGroqResearch(prompt) });
+    if (Deno.env.get("GROQ_API_KEY")) providers.push({ name: "Groq", run: () => runGroqResearch(prompt, agentId !== "VJCT-AGENT-008") });
     if (!providers.length) throw new Error("No AI provider keys are configured. Add GEMINI_API_KEY, GROQ_API_KEY and/or OPENAI_API_KEY.");
     for (const provider of providers) {
       try {
@@ -405,8 +438,13 @@ Deno.serve(async (req: Request) => {
     const text = structuredResult.cleanText;
     const citations = enrichCitations(text, research.citations);
     const emailApprovalResults: Array<Record<string,unknown>> = [];
-    if (agentId === "VJCT-AGENT-008" && Array.isArray(structured.email_drafts)) {
-      for (const raw of (structured.email_drafts as Array<Record<string,unknown>>).slice(0,3)) {
+    let emailDrafts = Array.isArray(structured.email_drafts) ? structured.email_drafts as Array<Record<string,unknown>> : [];
+    if (agentId === "VJCT-AGENT-008" && !emailDrafts.length) {
+      try { emailDrafts = await runGroqEmailDrafts(mailboxContext); }
+      catch (draftError) { emailApprovalResults.push({ status:"draft_error", error:draftError instanceof Error ? draftError.message : "Email draft generation failed." }); }
+    }
+    if (agentId === "VJCT-AGENT-008" && emailDrafts.length) {
+      for (const raw of emailDrafts.slice(0,3)) {
         const sourceEmailId = String(raw.source_email_id || "").trim();
         const sourceRecord = mailboxContext.find(row => String(row.id || "") === sourceEmailId);
         const sender = String(sourceRecord?.sender || "");
