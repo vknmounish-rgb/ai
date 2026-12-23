@@ -424,6 +424,63 @@ async function runOpenAIResearch(prompt: string, domains?: string[]): Promise<{t
   return { text, citations, model: String(result.model || model), usage:{input_tokens:Number(result.usage?.input_tokens||0),output_tokens:Number(result.usage?.output_tokens||0)} };
 }
 
+async function runCloudflareResearch(prompt: string): Promise<{text:string;citations:Array<{url:string;title:string}>;model:string;usage?:{input_tokens:number;output_tokens:number}}> {
+  const accountId = Deno.env.get("CLOUDFLARE_ACCOUNT_ID") || "";
+  const apiToken = Deno.env.get("CLOUDFLARE_API_TOKEN") || "";
+  if (!accountId || !apiToken) throw new Error("Cloudflare Workers AI credentials are not configured.");
+  const response = await fetch("https://api.cloudflare.com/client/v4/accounts/" + accountId + "/ai/v1/chat/completions", {
+    method:"POST",
+    headers:{"Authorization":"Bearer "+apiToken,"Content-Type":"application/json"},
+    signal:AbortSignal.timeout(45000),
+    body:JSON.stringify({
+      model:"@cf/openai/gpt-oss-20b",
+      messages:[{role:"user",content:prompt}],
+      max_tokens:1800,
+      temperature:0.3,
+      stream:false,
+    }),
+  });
+  if (!response.ok) await readProviderError(response,"Cloudflare Workers AI");
+  const result = await response.json();
+  const text = String(result?.choices?.[0]?.message?.content || "").trim();
+  if (!text) throw new Error("Cloudflare Workers AI returned no completed text.");
+  return {text,citations:collectUrls(text,"Cloudflare"),model:String(result.model || "@cf/openai/gpt-oss-20b"),usage:{input_tokens:Number(result.usage?.prompt_tokens||0),output_tokens:Number(result.usage?.completion_tokens||0)}};
+}
+
+async function runCloudflareEmailDrafts(records: Array<Record<string,unknown>>): Promise<Array<Record<string,unknown>>> {
+  const accountId = Deno.env.get("CLOUDFLARE_ACCOUNT_ID") || "";
+  const apiToken = Deno.env.get("CLOUDFLARE_API_TOKEN") || "";
+  if (!accountId || !apiToken || !records.length) return [];
+  const prompt = [
+    "You are VJCT's mailbox reply-drafting assistant. Use only the supplied email records; do not use web search.",
+    "Return only valid JSON with one key named email_drafts. Each item must contain source_email_id, to, subject and body.",
+    "Create at most 3 replies only when a real response is clearly needed. Ignore no-reply, newsletters, bulk marketing, system messages and internal/admin messages.",
+    "source_email_id must exactly match the record id and to must exactly match that same record's sender email address. Subject must start with Re: and preserve the original topic.",
+    "Never claim VJCT has customers, a strong track record, certifications, staff, partner status or current projects unless the record proves it. Do not promise prices, deadlines, bids or outcomes. Ask for missing information.",
+    "Do not use [Your Name] or other sign-off placeholders; sign as VJ Cloud Tech Team. If no safe reply is justified, return an empty email_drafts array. These are approval requests only; never send.",
+    "Mailbox records: " + JSON.stringify(records),
+  ].join(" ");
+  const response = await fetch("https://api.cloudflare.com/client/v4/accounts/" + accountId + "/ai/v1/chat/completions", {
+    method:"POST",
+    headers:{"Authorization":"Bearer "+apiToken,"Content-Type":"application/json"},
+    signal:AbortSignal.timeout(30000),
+    body:JSON.stringify({
+      model:"@cf/openai/gpt-oss-20b",
+      messages:[{role:"user",content:prompt}],
+      response_format:{type:"json_object"},
+      max_tokens:1200,
+      temperature:0.2,
+      stream:false,
+    }),
+  });
+  if (!response.ok) await readProviderError(response,"Cloudflare email drafting");
+  const result = await response.json();
+  const raw = String(result?.choices?.[0]?.message?.content || "{}");
+  const parsed = JSON.parse(raw);
+  return Array.isArray(parsed.email_drafts) ? parsed.email_drafts.slice(0,3) : [];
+}
+
+
 async function runGroqEmailDrafts(records: Array<Record<string,unknown>>): Promise<Array<Record<string,unknown>>> {
   const apiKey = Deno.env.get("GROQ_API_KEY") || "";
   if (!apiKey || !records.length) return [];
@@ -630,6 +687,7 @@ Deno.serve(async (req: Request) => {
     // Use OpenAI when configured; otherwise Groq is the free-tier primary and Gemini is fallback.
     if (Deno.env.get("OPENAI_API_KEY")) providers.push({ name: "OpenAI", run: () => runOpenAIResearch(prompt, agent.domains) });
     if (Deno.env.get("GROQ_API_KEY")) providers.push({ name: "Groq", run: () => runGroqResearch(prompt, agentId !== "VJCT-AGENT-008") });
+    if (agentId === "VJCT-AGENT-008" && Deno.env.get("CLOUDFLARE_ACCOUNT_ID") && Deno.env.get("CLOUDFLARE_API_TOKEN")) providers.push({ name: "Cloudflare Workers AI", run: () => runCloudflareResearch(prompt) });
     if (Deno.env.get("GEMINI_API_KEY") && agentId !== "VJCT-AGENT-008") providers.push({ name: "Gemini", run: () => runGeminiResearch(prompt) });
     if (!providers.length) throw new Error("No AI provider keys are configured. Add GEMINI_API_KEY, GROQ_API_KEY and/or OPENAI_API_KEY.");
     for (const provider of providers) {
@@ -649,7 +707,7 @@ Deno.serve(async (req: Request) => {
       } catch (providerError) {
         const reason = providerError instanceof Error ? providerError.message : "Unknown provider error";
         providerErrors.push(provider.name + ": " + reason.slice(0, 350));
-        const status = Number(reason.match(/HTTP (\\d{3})/i)?.[1] || 500);
+        const status = Number(reason.match(/HTTP (\d{3})/i)?.[1] || 500);
         const state = status === 429 ? "cooling_down" : status === 401 || status === 403 ? "invalid_key" : status === 402 ? "credits_exhausted" : "unavailable";
         await recordAiProviderUsage(url,restKey,restToken,provider.name,0,0,status,reason,state,status===429?new Date(Date.now()+60000).toISOString():null);
       }
@@ -670,8 +728,13 @@ Deno.serve(async (req: Request) => {
     const emailApprovalResults: Array<Record<string,unknown>> = [];
     let emailDrafts = Array.isArray(structured.email_drafts) ? structured.email_drafts as Array<Record<string,unknown>> : [];
     if (agentId === "VJCT-AGENT-008" && !emailDrafts.length) {
-      try { emailDrafts = await runGroqEmailDrafts(mailboxContext); }
-      catch (draftError) { emailApprovalResults.push({ status:"draft_error", error:draftError instanceof Error ? draftError.message : "Email draft generation failed." }); }
+      try {
+        emailDrafts = await runCloudflareEmailDrafts(mailboxContext);
+        if (!emailDrafts.length) emailDrafts = await runGroqEmailDrafts(mailboxContext);
+      } catch (draftError) {
+        try { emailDrafts = await runGroqEmailDrafts(mailboxContext); }
+        catch (fallbackError) { emailApprovalResults.push({ status:"draft_error", error:fallbackError instanceof Error ? fallbackError.message : draftError instanceof Error ? draftError.message : "Email draft generation failed." }); }
+      }
     }
     if (agentId === "VJCT-AGENT-008" && emailDrafts.length) {
       for (const raw of emailDrafts.slice(0,3)) {
