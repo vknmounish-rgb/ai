@@ -404,7 +404,7 @@ async function runGroqResearch(prompt: string, useBrowserSearch = true): Promise
         messages: [{ role: "user", content: prompt }],
         ...(useBrowserSearch ? { tools: [{ type: "browser_search" }], tool_choice: "auto" } : {}),
         reasoning_effort: "low",
-        temperature: 1,
+        temperature: 0.2,
         // Keep the reservation below Groq's 8,000 TPM free-tier ceiling.
         max_completion_tokens: useBrowserSearch ? 1400 : 1200,
         stream: false
