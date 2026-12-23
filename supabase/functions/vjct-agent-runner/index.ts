@@ -222,13 +222,13 @@ async function runGroqEmailDrafts(records: Array<Record<string,unknown>>): Promi
   if (!apiKey || !records.length) return [];
   const prompt = [
     "You are VJCT's mailbox reply-drafting assistant. Use only the supplied email records; do not use web search.",
-    "Return ONLY a JSON object with this exact shape: {\\"email_drafts\\":[{\\"source_email_id\\":string,\\"to\\":string,\\"subject\\":string,\\"body\\":string}]}",
+    "Return only valid JSON with one key named email_drafts. Each item must contain source_email_id, to, subject and body. Use an empty array when no safe reply is justified.",
     "Create at most 3 replies, and only where the supplied summary clearly shows a message that needs a response. Ignore no-reply, newsletter, bulk marketing, LinkedIn/security alerts, internal/admin messages and the Director's own messages.",
     "source_email_id must exactly match a supplied record id. to must exactly match that same record's sender email address. Never guess or construct addresses. Subject must start with Re: and preserve the original topic.",
     "Never claim VJCT has customers, a strong track record, certifications, staff, partner status or delivery capacity unless the supplied message itself establishes it. Do not promise prices, deadlines, bids or outcomes. Ask for missing information. If no safe reply is justified, return an empty email_drafts array.",
     "These are approval requests only. No email is sent.",
     "Mailbox records: " + JSON.stringify(records),
-  ].join("\\n\\n");
+  ].join(" ");
   const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
     method: "POST",
     headers: { "Authorization": "Bearer " + apiKey, "Content-Type": "application/json" },
