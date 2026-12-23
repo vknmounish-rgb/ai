@@ -162,7 +162,7 @@ function errorState(p:Provider,error:any){
   if(status===402)return {state:"credits_exhausted",cooldown:null as string|null};
   if(status===401||status===403)return {state:"invalid_key",cooldown:null as string|null};
   if(status===404||status===400)return {state:"configuration_error",cooldown:null as string|null};
-  if(status===429)return {state:"quota_exhausted",cooldown:retryAfterDate(error?.retryAfter)||resetAt(p.reset)};
+  if(status===429)return {state:"quota_exhausted",cooldown:retryAfterDate(error?.retryAfter)||resetAt(p.reset)||new Date(Date.now()+60*60*1000).toISOString()};
   if(status>=500||status===0)return {state:"unavailable",cooldown:new Date(Date.now()+60*60*1000).toISOString()};
   return {state:"unavailable",cooldown:new Date(Date.now()+15*60*1000).toISOString()};
 }
@@ -171,12 +171,15 @@ async function recordProvider(ctx:any,p:Provider,usage:{input:number;output:numb
   const now=new Date();
   const start=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate()));
   const end=new Date(start.getTime()+86400000);
-  try{
-    await dbRequest(ctx,"rpc/record_ai_provider_usage","POST",{
-      p_provider_id:p.id,p_window_kind:"utc_day",p_window_started_at:start.toISOString(),p_window_ends_at:end.toISOString(),
+  const minuteStart=new Date(Math.floor(now.getTime()/60000)*60000);
+  const windows:Array<{kind:string;start:Date;end:Date}>=[{kind:"utc_day",start,end},{kind:"utc_minute",start:minuteStart,end:new Date(minuteStart.getTime()+60000)}];
+  if(p.id==="cohere")windows.push({kind:"utc_month",start:new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),1)),end:new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()+1,1))});
+  for(const window of windows){
+    try{await dbRequest(ctx,"rpc/record_ai_provider_usage","POST",{
+      p_provider_id:p.id,p_window_kind:window.kind,p_window_started_at:window.start.toISOString(),p_window_ends_at:window.end.toISOString(),
       p_input_tokens:usage.input,p_output_tokens:usage.output,p_status:status,p_error:error,p_state:state,p_cooldown_until:cooldown
-    });
-  }catch(e){console.warn("VJCT AI usage tracking unavailable:",String(e).slice(0,150));}
+    });}catch(e){console.warn("VJCT AI usage tracking unavailable:",String(e).slice(0,150));}
+  }
 }
 async function getOpenRouterQuota(p:Provider){
   const key=Deno.env.get(p.envKey)||"";
@@ -217,6 +220,13 @@ async function cacheWrite(ctx:any,key:string,result:any){
 async function logEvent(ctx:any,event:any){
   if(!ctx.serviceKey)return;
   try{await dbRequest(ctx,"ai_chat_events","POST",[event],"return=minimal");}catch{}
+}
+async function loadHealthMap(ctx:any){
+  if(!ctx.serviceKey)return new Map<string,any>();
+  try{
+    const rows=await dbRequest(ctx,"ai_provider_health?select=provider_id,state,cooldown_until,last_status,last_error&limit=30");
+    return new Map<string,any>((rows||[]).map((row:any)=>[row.provider_id,row]));
+  }catch{return new Map<string,any>();}
 }
 async function statusPayload(ctx:any){
   let health:any[]=[];let windows:any[]=[];
@@ -292,7 +302,18 @@ Deno.serve(async(req:Request)=>{
 
   const fallbacks:string[]=[];
   const exhausted:string[]=[];
+  const healthMap=await loadHealthMap(ctx);
   for(const p of ordered){
+    const health=healthMap.get(p.id);
+    const cooldown=health?.cooldown_until?new Date(health.cooldown_until).getTime():0;
+    if(cooldown>Date.now()){
+      exhausted.push(p.label+" cooling down until "+new Date(cooldown).toISOString());
+      continue;
+    }
+    if(["credits_exhausted","invalid_key","configuration_error"].includes(String(health?.state||""))){
+      exhausted.push(p.label+" — "+health.state);
+      continue;
+    }
     try{
       if(p.id==="openrouter"){
         const openRouterReset=await getOpenRouterQuota(p);
@@ -315,6 +336,6 @@ Deno.serve(async(req:Request)=>{
     }
   }
   await logEvent(ctx,{user_id:ctx.user.id,status:"failed",latency_ms:Date.now()-start,fallback_count:fallbacks.length,eval_pass:false,eval_flags:exhausted,error_code:"all_providers_exhausted"});
-  const resetTimes=ordered.map(p=>({p,reset:resetAt(p.reset)})).filter(x=>x.reset).map(x=>x.reset as string).sort();
+  const resetTimes=[...ordered.map(p=>healthMap.get(p.id)?.cooldown_until||resetAt(p.reset)).filter(Boolean) as string[]].sort();
   return json({error:"All configured providers are currently unavailable or out of quota. No free API pool can guarantee unlimited service.",fallbacks,exhausted,retry_at:resetTimes[0]||null},429,origin);
 });
