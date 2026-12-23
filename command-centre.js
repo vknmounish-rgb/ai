@@ -219,7 +219,8 @@
   const agentRows=data.agents.filter(a=>AGENTS.some(def=>def.id===a.agent_id)).map(agent=>'<article class="cc-setting" data-agent-card="'+esc(agent.agent_id)+'"><strong>'+esc(agent.name)+'</strong><small>'+esc(agent.agent_id)+'</small><small>Scheduled window: daily, staggered between 08:00 and 08:35 UK time · '+esc(agent.timezone||'Europe/London')+'</small><label style="display:flex;align-items:center;gap:9px;margin-top:12px;color:#354960;font-size:.8rem"><input type="checkbox" data-agent-field="enabled" '+(agent.enabled?'checked':'')+'> Allow scheduled runs</label><div style="margin-top:12px">'+button('Save availability','save-agent:'+agent.agent_id,'cc-button cc-primary')+'</div></article>').join('');
   const zoho=data.integrations.find(item=>item.provider==='zoho_mail');
   const zohoConnected=zoho&&zoho.status==='connected';
-  const zohoCard='<article class="cc-panel" style="margin-top:13px"><div class="cc-panel-heading"><div><h3>Zoho Mail</h3><p>Secure website OAuth connection. Inbox access is read-only; outgoing email remains approval-gated.</p></div>'+tag(zohoConnected?'Connected':'Not connected')+'</div>'+(zohoConnected?'<p>Mailbox: '+esc(zoho.configuration?.mailbox||'Authorised Zoho account')+'</p><p>Last checked: '+date(zoho.last_checked_at)+'</p>':'<p>Connect the company mailbox to enable inbox synchronisation and email intelligence.</p><button type="button" class="cc-button cc-primary" data-action="zoho-connect">Connect Zoho Mail ↗</button>')+'</article>';
+  const zohoNeedsReconnect=zoho&&zoho.status==='error';
+  const zohoCard='<article class="cc-panel" style="margin-top:13px"><div class="cc-panel-heading"><div><h3>Zoho Mail</h3><p>Secure website OAuth connection. Inbox access is read-only; outgoing email remains approval-gated.</p></div>'+tag(zohoConnected?'Connected':zohoNeedsReconnect?'Reconnect required':'Not connected')+'</div>'+(zohoConnected?'<p>Mailbox: '+esc(zoho.configuration?.mailbox||'Authorised Zoho account')+'</p><p>Last checked: '+date(zoho.last_checked_at)+'</p>':'<p>'+(zohoNeedsReconnect?'Zoho rejected the saved refresh token. Reconnect the company mailbox to restore inbox synchronisation and email intelligence.':'Connect the company mailbox to enable inbox synchronisation and email intelligence.')+'</p><button type="button" class="cc-button cc-primary" data-action="zoho-connect">'+(zohoNeedsReconnect?'Reconnect Zoho Mail ↗':'Connect Zoho Mail ↗')+'</button>')+'</article>';
   return heading('Settings and Integrations','Manage whether each specialist may run automatically and inspect connected services.')+
    '<div class="cc-kpis">'+kpi('Integration records',data.integrations.length,'Rows returned from the database')+kpi('Scheduled jobs',data.jobs.length,'System-managed cron schedules')+'</div>'+
    zohoCard+
@@ -325,6 +326,7 @@
   const {data:result,error}=await client().functions.invoke('zoho-mail-sync',{body:{}});
   if(error){
    let details=null;try{if(error.context?.clone)details=await error.context.clone().json();}catch{}
+   await refresh().catch(()=>{});
    throw new Error(details?.error||error.message||'Zoho inbox synchronisation failed.');
   }
   if(result?.error)throw new Error(result.error);
@@ -428,6 +430,23 @@
   const signOut=$('ccSignOut');
   if(signOut)signOut.addEventListener('click',async()=>{await window.VJSecureAuth.signOut();window.location.replace('login.html');});
  }
+ function showZohoCallbackNotice(){
+  const params=new URLSearchParams(window.location.search);
+  const status=params.get('zoho');
+  if(!status)return;
+  const message=params.get('message')||'';
+  const notice=document.createElement('div');
+  notice.className='cc-notice'+(status==='connected'?'':' cc-notice-warning');
+  const title=document.createElement('strong');
+  title.textContent=status==='connected'?'Zoho Mail connected':'Zoho Mail connection needs attention';
+  const detail=document.createElement('p');
+  detail.textContent=message||(status==='connected'?'Mailbox authorisation completed.':'Reconnect Zoho Mail from Settings.');
+  notice.append(title,detail);
+  $('ccViews').prepend(notice);
+  params.delete('zoho');params.delete('message');
+  const remaining=params.toString();
+  window.history.replaceState(null,'',window.location.pathname+(remaining?'?'+remaining:''));
+ }
  async function verify(){
   if(!client()){deny('Secure sign-in is unavailable. Please try again later.',true);return;}
   try{
@@ -441,6 +460,7 @@
    $('ccCurrentDate').textContent=new Intl.DateTimeFormat('en-GB',{dateStyle:'full',timeZone:'Europe/London'}).format(new Date())+' · Management workspace';
    await refresh();
    gate.hidden=true;app.hidden=false;
+   showZohoCallbackNotice();
    client().auth.onAuthStateChange((event)=>{if(event==='SIGNED_OUT')window.location.replace('login.html');});
   }catch(e){deny('We could not load secure Command Centre data: '+(e.message||'Please sign in again.'),true);}
  }
