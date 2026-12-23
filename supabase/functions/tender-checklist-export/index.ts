@@ -84,7 +84,7 @@ Deno.serve(async (req: Request) => {
     try { payload = await req.json(); } catch { /* Cron may send an empty body. */ }
     const exportDate = safeFileDate(String(payload.date || londonDate()));
 
-    // Snapshot today's live UK tender records. Each day receives its own checklist and status values.
+    // Snapshot today's live UK and EU official tender records. Each day receives its own checklist and status values.
     const opportunities = await rest(
       "opportunities?agent_id=eq.VJCT-AGENT-001&deadline_at=gt." +
       encodeURIComponent(new Date().toISOString()) +
@@ -136,8 +136,8 @@ Deno.serve(async (req: Request) => {
 
     const workbook = new ExcelJS.Workbook();
     workbook.creator = "VJ CloudTech";
-    workbook.subject = "Daily UK Tender Action Checklist";
-    workbook.title = "VJCT Tender Checklist " + exportDate;
+    workbook.subject = "Daily UK & EU Tender Action Checklist";
+    workbook.title = "VJCT UK & EU Tender Checklist " + exportDate;
     workbook.created = new Date();
     const sheet = workbook.addWorksheet("Tender Checklist", {
       views: [{ state: "frozen", ySplit: 4 }],
@@ -217,7 +217,7 @@ Deno.serve(async (req: Request) => {
       date: exportDate,
       row_count: rows.length,
       storage_path: path,
-      message: "Daily tender checklist workbook generated.",
+      message: "Daily UK and EU tender checklist workbook generated.",
     });
   } catch (error) {
     console.error("Tender checklist export failed:", error);
