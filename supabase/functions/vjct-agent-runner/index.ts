@@ -210,23 +210,40 @@ Deno.serve(async (req: Request) => {
   const schedulerSecret = req.headers.get("x-vjct-cron-secret");
 
   if (schedulerSecret) {
-    const anonKey = Deno.env.get("SUPABASE_ANON_KEY") || "";
-    if (!anonKey) return json({ error: "Scheduler validation is not configured: SUPABASE_ANON_KEY is missing." }, 503);
+    // This RPC intentionally grants EXECUTE only to service_role. Using the
+    // publishable/anon key here always fails with Postgres 42501.
+    let serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+    if (!serviceRoleKey) {
+      try {
+        serviceRoleKey = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}").default || "";
+      } catch {
+        /* No server secret key configured. */
+      }
+    }
+    if (!serviceRoleKey) {
+      return json({ error: "Scheduled agent execution is not configured: Supabase server secret key is missing." }, 503);
+    }
     try {
       const validation = await fetch(url + "/rest/v1/rpc/validate_vjct_scheduler_secret", {
         method: "POST",
-        headers: { apikey: anonKey, Authorization: "Bearer " + anonKey, "Content-Type": "application/json" },
+        headers: {
+          apikey: serviceRoleKey,
+          Authorization: "Bearer " + serviceRoleKey,
+          "Content-Type": "application/json",
+        },
         body: JSON.stringify({ p_candidate: schedulerSecret }),
       });
-      if (!validation.ok || await validation.json() !== true) return json({ error: "Invalid scheduler authorisation" }, 401);
-    } catch {
-      return json({ error: "Scheduler authorisation could not be verified" }, 401);
+      if (!validation.ok) {
+        console.error("Scheduler secret validation RPC failed with HTTP", validation.status);
+        return json({ error: "Scheduler authorisation service is unavailable." }, 503);
+      }
+      if (await validation.json() !== true) {
+        return json({ error: "Invalid scheduler authorisation." }, 401);
+      }
+    } catch (error) {
+      console.error("Scheduler secret validation could not be completed:", error);
+      return json({ error: "Scheduler authorisation could not be verified." }, 503);
     }
-    let serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
-    if (!serviceRoleKey) {
-      try { serviceRoleKey = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}").default || ""; } catch { /* No new secret key configured. */ }
-    }
-    if (!serviceRoleKey) return json({ error: "Scheduled agent execution is not configured: Supabase server secret key is missing." }, 503);
     scheduled = true;
     restKey = serviceRoleKey;
     restToken = serviceRoleKey.startsWith("sb_secret_") ? "" : serviceRoleKey;
