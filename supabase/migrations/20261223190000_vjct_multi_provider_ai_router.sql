@@ -96,10 +96,10 @@ begin
     case when p_status >= 400 then 1 else 0 end, now()
   )
   on conflict (provider_id, window_kind, window_started_at) do update set
-    requests_used = public.ai_provider_usage_windows.requests_used + 1,
-    input_tokens = public.ai_provider_usage_windows.input_tokens + greatest(p_input_tokens,0),
-    output_tokens = public.ai_provider_usage_windows.output_tokens + greatest(p_output_tokens,0),
-    failures = public.ai_provider_usage_windows.failures + case when p_status >= 400 then 1 else 0 end,
+    requests_used = ai_provider_usage_windows.requests_used + 1,
+    input_tokens = ai_provider_usage_windows.input_tokens + greatest(p_input_tokens,0),
+    output_tokens = ai_provider_usage_windows.output_tokens + greatest(p_output_tokens,0),
+    failures = ai_provider_usage_windows.failures + case when p_status >= 400 then 1 else 0 end,
     window_ends_at = excluded.window_ends_at,
     updated_at = now();
 
