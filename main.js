@@ -4,7 +4,7 @@ const SITE_CONFIG = {
   phoneInternational: '447466310433',
   supabaseUrl: window.VJ_SUPABASE_URL || '',
   publishableKey: window.VJ_SUPABASE_ANON_KEY || '',
-  aiEndpoint: window.VJ_AI_ENDPOINT || ''
+  aiEndpoint: ''
 };
 
 let chatHistory = [];
@@ -39,9 +39,10 @@ function seedWelcome(bodyEl) {
 }
 
 function getAiEndpoint() {
-  if (SITE_CONFIG.aiEndpoint) return SITE_CONFIG.aiEndpoint;
   if (!SITE_CONFIG.supabaseUrl) return '';
-  return SITE_CONFIG.supabaseUrl.replace(/\/$/, '') + '/functions/v1/vj-ai';
+  // Never use the legacy public vj-ai function for private VJCT workspace data.
+  // The router verifies the administrator session and completed OneAuth MFA.
+  return SITE_CONFIG.supabaseUrl.replace(/\/$/, '') + '/functions/v1/vjct-ai-router';
 }
 
 async function sendMessage(input, body, sendButton) {
@@ -72,13 +73,20 @@ async function sendMessage(input, body, sendButton) {
 
   const messages = [...chatHistory, { role: 'user', content: message }].slice(-12);
   try {
+    const authClient = window.vjSupabase;
+    if (!authClient?.auth) throw new Error('Sign in with the VJCT administrator account and complete Zoho OneAuth before using this private assistant.');
+    const { data: sessionData, error: sessionError } = await authClient.auth.getSession();
+    if (sessionError) throw sessionError;
+    const accessToken = sessionData?.session?.access_token;
+    if (!accessToken) throw new Error('Your VJCT session has expired. Sign in again and complete OneAuth verification.');
     const response = await fetchWithTimeout(endpoint, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'apikey': SITE_CONFIG.publishableKey
+        'apikey': SITE_CONFIG.publishableKey,
+        'Authorization': 'Bearer ' + accessToken
       },
-      body: JSON.stringify({ messages })
+      body: JSON.stringify({ action: 'chat', messages })
     });
     const result = await response.json().catch(() => ({}));
     if (!response.ok) {
@@ -89,7 +97,8 @@ async function sendMessage(input, body, sendButton) {
     }
     const reply = typeof result.reply === 'string' ? result.reply.trim() : '';
     if (!reply) throw new Error('The assistant returned an empty response. Please try again.');
-    replyElement.textContent = reply;
+    const providerNote = result.provider_label || result.provider;
+    replyElement.textContent = reply + (providerNote ? '\n\n— ' + providerNote + (result.model ? ' · ' + result.model : '') : '');
     chatHistory = [...messages, { role: 'assistant', content: reply }].slice(-10);
   } catch (error) {
     replyElement.textContent = error.name === 'AbortError'
