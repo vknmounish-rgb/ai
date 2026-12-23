@@ -296,8 +296,10 @@ Deno.serve(async (req: Request) => {
   let coordinatorContext: Array<Record<string,unknown>> = [];
   if (agentId === "VJCT-AGENT-008") {
     try {
-      const mailboxRows = await rest(url, restKey, restToken, "email_records?provider=eq.zoho_mail&select=sender,subject,received_at,summary,priority,category&order=received_at.desc&limit=10");
+      const mailboxRows = await rest(url, restKey, restToken, "email_records?provider=eq.zoho_mail&select=id,provider_message_id,sender,subject,received_at,summary,priority,category&order=received_at.desc&limit=10");
       if (Array.isArray(mailboxRows)) mailboxContext = mailboxRows.map((row: Record<string,unknown>) => ({
+        id: String(row.id || ""),
+        provider_message_id: String(row.provider_message_id || "").slice(0,180),
         sender: String(row.sender || "").slice(0,180),
         subject: String(row.subject || "").slice(0,240),
         received_at: row.received_at,
@@ -361,7 +363,8 @@ Deno.serve(async (req: Request) => {
       "For procurement, do not give a definitive BID recommendation without tender documents and evidence of VJCT eligibility; use NEEDS REVIEW when evidence is incomplete.",
       agentId === "VJCT-AGENT-001" ? "TENDER OUTPUT REQUIREMENT: Target at least 6 and up to 10 distinct, verified, currently OPEN UK public procurement opportunities per run. Search broadly across Find a Tender, Contracts Finder, CCS frameworks, NHS procurement, Sell2Wales, Public Contracts Scotland, eTendersNI and relevant official buyer portals. If the first search yields fewer than 6, broaden service coverage across SAP/SuccessFactors/payroll, Microsoft/Azure/M365, AI, cloud, cybersecurity, software development, integration, IT support, data and digital transformation, then continue checking official notice pages. For each include exact title, buyer, official source name, direct canonical notice URL, notice reference, publication date, exact closing date/time, stated value/currency, geography, eligibility evidence, fit and recommendation (bid/no_bid/needs_review). Only include opportunities whose official notice page you actually opened and checked. The current date is the execution date: compare the published closing date and time with the current UTC time and exclude every closed, expired, cancelled, awarded or pipeline-only notice. Never describe an expired notice as open. Do not invent records to reach six: if fewer than six genuine open matches exist after broadening, return only the verified matches and explicitly explain the shortfall." : "",
       agentId === "VJCT-AGENT-006" ? "SALES OUTPUT REQUIREMENT: This is B2B target-account research, NOT procurement or tender scanning. Do not fill this report with award notices, contract notices, framework records or standalone job listings. Prioritise UK SMEs, local service providers, start-ups, hospitality businesses and suitable mid-market organisations. Focus on organisations that could BUY VJCT services, not software vendors, consultancies, payroll providers or competitors; those may be described separately as possible partners but must not be saved as sales leads. Do not add large enterprises merely because they have a technology initiative: include them only where a current public supplier request, procurement notice or explicit external-partner requirement is evidenced. Look for a concrete, recent, publicly evidenced buying trigger relevant to SAP/SuccessFactors/payroll, Microsoft 365/Azure/Power Platform, AI automation, cloud migration, integration, security or digital modernisation. Return up to 12 qualified organisations with organisation_name, website, concise service_interest, a cautious 0-100 qualification_score and at least one direct source in research_evidence with title, url and evidence. Explain the buying trigger and what must be checked before outreach. Do not invent budgets, named contacts, personal email addresses or customer relationships. If fewer than six credible buyers are found, state the shortfall honestly; never pad the list. If no credible prospects are found, return an empty leads array. These are research leads, not contacted prospects." : "",
-      "At the very end append exactly one machine-readable block: <VJCT_STRUCTURED_DATA>{\"opportunities\":[{\"title\":string,\"buyer_or_customer\":string,\"description\":string,\"country\":string,\"source_name\":string,\"source_url\":string,\"source_external_id\":string,\"published_at\":ISO8601|null,\"deadline_at\":ISO8601|null,\"contract_value_min\":number|null,\"contract_value_max\":number|null,\"currency\":string|null,\"suitability_score\":number|null,\"recommendation\":\"bid\"|\"no_bid\"|\"needs_review\"}],\"leads\":[{\"organisation_name\":string,\"website\":string|null,\"service_interest\":string,\"qualification_score\":number,\"research_evidence\":[{\"title\":string,\"url\":string,\"evidence\":string}]}]}</VJCT_STRUCTURED_DATA>. For agent 001 populate opportunities only; for agent 006 populate leads only; for other agents return both arrays empty. Use [] when no verified record exists. Ensure valid JSON and no trailing commas.",
+      "EMAIL OUTPUT REQUIREMENT: This agent is for Zoho mailbox intelligence, not tender scanning. Analyse only the supplied mailboxContext records. Identify message intent, urgency, actions and unanswered questions. Create at most 3 concise reply drafts only when a real reply is clearly needed. Each email_drafts item MUST include source_email_id copied exactly from one supplied record id, to copied exactly from that same record's sender email address, subject beginning with Re: and body. Never guess or alter recipient addresses. Do not reply to no-reply addresses, newsletters, bulk marketing, internal/system messages or messages where the supplied summary is insufficient. Do not claim VJCT has a strong track record, clients, certifications, staff, partner status or delivery capacity unless the message record explicitly establishes it. Do not promise a bid submission, deadline, price, capability or contract outcome. Ask for missing information where needed. These are pending approval requests only; never send an external email. If no safe reply is justified, return email_drafts: [].",
+      "At the very end append exactly one machine-readable block: <VJCT_STRUCTURED_DATA>{\"opportunities\":[{\"title\":string,\"buyer_or_customer\":string,\"description\":string,\"country\":string,\"source_name\":string,\"source_url\":string,\"source_external_id\":string,\"published_at\":ISO8601|null,\"deadline_at\":ISO8601|null,\"contract_value_min\":number|null,\"contract_value_max\":number|null,\"currency\":string|null,\"suitability_score\":number|null,\"recommendation\":\"bid\"|\"no_bid\"|\"needs_review\"}],\"leads\":[{\"organisation_name\":string,\"website\":string|null,\"service_interest\":string,\"qualification_score\":number,\"research_evidence\":[{\"title\":string,\"url\":string,\"evidence\":string}]}],\"email_drafts\":[{\"source_email_id\":string,\"to\":string,\"subject\":string,\"body\":string}]}</VJCT_STRUCTURED_DATA>. For agent 001 populate opportunities only; for agent 006 populate leads only; for agent 008 populate email_drafts only; for all other agents return all three arrays empty. Use [] when no verified record exists. Ensure valid JSON and no trailing commas.",
       "Output a concise management report with sections: Executive summary; Top findings (maximum 8); Risks and missing evidence; Recommended internal follow-ups; Sources. In Sources, write one bullet per source in this exact pattern: [Source title](https://full-source-url) — Evidence: one sentence stating what the source supports — How used: one sentence stating exactly how this source informed a finding or check. Never invent source details or claim a page was reviewed if it was not. This is research only: do not contact organisations, send messages, submit bids, publish content or make commitments.",
       agent.domains?.length ? "Prefer authoritative evidence from these domains where relevant: " + agent.domains.join(", ") : "",
       agentId === "VJCT-AGENT-008"
@@ -401,7 +404,40 @@ Deno.serve(async (req: Request) => {
     const structured = structuredResult.data || {};
     const text = structuredResult.cleanText;
     const citations = enrichCitations(text, research.citations);
-    const result = { model: research.model };
+    const emailApprovalResults: Array<Record<string,unknown>> = [];
+    if (agentId === "VJCT-AGENT-008" && Array.isArray(structured.email_drafts)) {
+      for (const raw of (structured.email_drafts as Array<Record<string,unknown>>).slice(0,3)) {
+        const sourceEmailId = String(raw.source_email_id || "").trim();
+        const sourceRecord = mailboxContext.find(row => String(row.id || "") === sourceEmailId);
+        const sender = String(sourceRecord?.sender || "");
+        const senderMatch = sender.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/i);
+        const to = String(raw.to || "").trim();
+        const subject = String(raw.subject || "").trim();
+        const body = String(raw.body || "").trim();
+        if (!sourceRecord || !senderMatch || senderMatch[0].toLowerCase() !== to.toLowerCase() ||
+            !subject.toLowerCase().startsWith("re:") || body.length < 20 || body.length > 8000) continue;
+        const approvalHeaders: Record<string,string> = { "Content-Type":"application/json", apikey:key };
+        if (schedulerSecret) approvalHeaders["x-vjct-cron-secret"] = schedulerSecret;
+        else approvalHeaders["Authorization"] = "Bearer " + token;
+        try {
+          const approvalResponse = await fetch(url + "/functions/v1/email-approval", {
+            method:"POST",
+            headers:approvalHeaders,
+            body:JSON.stringify({ action:"create", agent_id:agentId, source_email_id:sourceEmailId, email:{to,subject,body} }),
+            signal:AbortSignal.timeout(20000),
+          });
+          const approvalData = await approvalResponse.json().catch(() => ({}));
+          if (!approvalResponse.ok || approvalData.error) {
+            emailApprovalResults.push({ source_email_id:sourceEmailId, status:"error", error:String(approvalData.error || "Approval request failed.") });
+          } else {
+            emailApprovalResults.push({ source_email_id:sourceEmailId, id:approvalData.id, status:approvalData.status || "pending", notification_sent:Boolean(approvalData.notification_sent), reused:Boolean(approvalData.reused), notification_provider:approvalData.notification_provider || null });
+          }
+        } catch (approvalError) {
+          emailApprovalResults.push({ source_email_id:sourceEmailId, status:"error", error:approvalError instanceof Error ? approvalError.message : "Approval request failed." });
+        }
+      }
+    }
+    const result = { model: research.model, email_approvals: emailApprovalResults };
 
     const finishedAt = new Date().toISOString();
     if (agentId === "VJCT-AGENT-001" && Array.isArray(structured.opportunities)) {
@@ -461,7 +497,7 @@ Deno.serve(async (req: Request) => {
     await rest(url, restKey, restToken, "reports", "POST", [{
       report_type: agentId === "VJCT-ORCHESTRATOR-001" ? "coordinator_daily" : "agent_research",
       title: agent.name + " — Research Report",
-      content: { markdown: text, citations, model: result.model || "unknown", provider: selectedProvider },
+      content: { markdown: text, citations, model: result.model || "unknown", provider: selectedProvider, email_approvals: emailApprovalResults },
       verification_notes: ["Web research executed by " + selectedProvider + " with provider search grounding.", "All findings require human verification before commercial decisions."],
       generated_by_agent: agentId,
       generated_at: finishedAt,
@@ -469,7 +505,7 @@ Deno.serve(async (req: Request) => {
     }]);
     await rest(url, restKey, restToken, "agent_executions?id=eq." + encodeURIComponent(executionId || "") , "PATCH", {
       status: "completed", completed_at: finishedAt, summary: text.slice(0, 1200),
-      result: { markdown: text, citations }, items_found: citations.length, items_verified: 0, error_count: 0,
+      result: { markdown: text, citations, email_approvals: emailApprovalResults }, items_found: citations.length + emailApprovalResults.length, items_verified: 0, error_count: emailApprovalResults.filter(item => item.status === "error").length,
     });
     await rest(url, restKey, restToken, "agents?agent_id=eq." + encodeURIComponent(agentId), "PATCH", {
       status: "configured", last_execution_at: finishedAt,
