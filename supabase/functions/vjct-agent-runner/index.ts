@@ -106,7 +106,8 @@ async function canUseGroqBudget(url:string,key:string,token:string,prompt:string
     const reserve = estimatedInput + (useBrowserSearch?2500:1800);
     const minuteUsed = Number(minute.input_tokens||0)+Number(minute.output_tokens||0);
     const dayUsed = Number(day.input_tokens||0)+Number(day.output_tokens||0);
-    return Number(minute.requests_used||0)<8 && minuteUsed+reserve<7600 && dayUsed+reserve<185000;
+    const dailySafetyCap = useBrowserSearch ? 120000 : 185000;
+    return Number(minute.requests_used||0)<8 && minuteUsed+reserve<7600 && dayUsed+reserve<dailySafetyCap;
   } catch { return true; }
 }
 
