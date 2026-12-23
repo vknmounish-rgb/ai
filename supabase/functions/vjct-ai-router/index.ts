@@ -20,7 +20,7 @@ type Provider = {
   id:string; label:string; kind:"gemini"|"openai"; envKey:string; modelEnv:string; model:string;
   reset:"pacific_midnight"|"utc_midnight"|"month_utc"|"rolling_24h"|"short"|"trial";
   access:"recurring_free"|"limited_free"|"trial_credit";
-  limitNote:string; endpoint?:string; needsAccount?:boolean;
+  limitNote:string; endpoint?:string; needsAccount?:boolean; consentEnv?:string;
 };
 const PROVIDERS:Provider[] = [
   {id:"gemini",label:"Google Gemini API",kind:"gemini",envKey:"GEMINI_API_KEY",modelEnv:"VJCT_ROUTER_GEMINI_MODEL",model:"gemini-3.5-flash-lite",reset:"pacific_midnight",access:"recurring_free",limitNote:"Selected Flash/Flash-Lite models have a free tier. Per-model RPM/TPM/RPD are shown in AI Studio; daily quota resets at midnight Pacific. Free-tier content may be used to improve Google products; private VJCT data is blocked unless separately authorised.",consentEnv:"VJCT_ALLOW_GEMINI_FREE_DATA"},
@@ -306,8 +306,8 @@ Deno.serve(async(req:Request)=>{
   const tier=complexity(messages);
   const order=PROVIDERS.filter(p=>isConfigured(p));
   const ordered=tier==="complex"
-    ? [...order.filter(p=>["gemini","sambanova","nvidia","cerebras","siliconflow","hyperbolic","groq","cloudflare","openrouter","cohere"].includes(p.id))]
-    : [...order.filter(p=>["gemini","groq","cloudflare","openrouter","cohere","sambanova","nvidia","cerebras","siliconflow","hyperbolic"].includes(p.id))];
+    ? [...order.filter(p=>["nvidia","gemini","groq","cloudflare","sambanova","cerebras","siliconflow","hyperbolic","openrouter","cohere"].includes(p.id))]
+    : [...order.filter(p=>["nvidia","gemini","groq","cloudflare","sambanova","cerebras","siliconflow","hyperbolic","openrouter","cohere"].includes(p.id))];
   if(!ordered.length)return json({error:"No provider API keys are configured yet.",missing:PROVIDERS.map(p=>p.envKey+(p.needsAccount?"+CLOUDFLARE_ACCOUNT_ID":""))},503,origin);
 
   const fallbacks:string[]=[];
