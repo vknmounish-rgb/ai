@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; frame-src 'none'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data:; connect-src 'self' https://xjgdybwdjpnfqehsrofq.supabase.co wss://xjgdybwdjpnfqehsrofq.supabase.co; form-action 'self'; upgrade-insecure-requests">
+<title>VJCT AI | Private Workspace</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../shared.css">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body class="vjctai-body">
+<div id="vjctaiGate" class="vjctai-gate" role="status" aria-live="polite">
+  <div class="vjctai-gate-card">
+    <div class="vjctai-mark">VJ</div>
+    <span class="vjctai-eyebrow">PRIVATE ADMIN WORKSPACE</span>
+    <h1>Verifying VJCT access</h1>
+    <p id="vjctaiGateMessage">Checking administrator account and OneAuth verification…</p>
+    <a id="vjctaiLogin" class="vjctai-button primary" href="../login.html?next=%2Fvjctai%2F" hidden>Sign in securely</a>
+    <a class="vjctai-back" href="../command-centre.html">Return to Command Centre</a>
+  </div>
+</div>
+
+<div id="vjctaiApp" class="vjctai-app" hidden>
+  <header class="vjctai-header">
+    <a class="vjctai-brand" href="../command-centre.html"><span class="vjctai-logo">VJ</span><span><strong>VJCT AI</strong><small>PRIVATE INTELLIGENCE WORKSPACE</small></span></a>
+    <nav><a href="../command-centre.html">Command Centre</a><a href="../ai-chat.html">Public AI Assistant</a><button id="vjctaiSignOut" class="vjctai-quiet">Sign out</button></nav>
+  </header>
+
+  <main class="vjctai-layout">
+    <section class="vjctai-main">
+      <div class="vjctai-heading">
+        <div><span class="vjctai-eyebrow">MULTI-PROVIDER INTELLIGENCE</span><h1>Your VJCT AI workspace</h1><p>One conversation across the available AI providers, with automatic quota-aware failover.</p></div>
+        <div class="vjctai-live"><span></span>Private · OneAuth protected</div>
+      </div>
+
+      <div class="vjctai-architecture">
+        <div><b>01</b><span>API call</span></div><div><b>02</b><span>System prompt</span></div><div><b>03</b><span>Workspace RAG</span></div><div><b>04</b><span>Read-only tools</span></div>
+        <div><b>05</b><span>Permissions</span></div><div><b>06</b><span>Guardrails</span></div><div><b>07</b><span>Cache + router</span></div><div><b>08</b><span>Observability + evals</span></div>
+      </div>
+
+      <section class="vjctai-chat-card">
+        <div class="vjctai-chat-head">
+          <div class="vjctai-avatar">AI</div><div><strong>VJCT AI Assistant</strong><small id="vjctaiModelStatus">Checking provider availability…</small></div>
+          <button id="vjctaiClear" class="vjctai-quiet">Clear chat</button>
+        </div>
+        <div id="vjctaiMessages" class="vjctai-messages" aria-live="polite">
+          <div class="vjctai-message assistant"><span class="bubble">Hello. I can help analyse VJCT reports, agent health, tenders, sales research and business workflows using the authorised workspace records.</span></div>
+        </div>
+        <div class="vjctai-composer">
+          <textarea id="vjctaiInput" rows="2" maxlength="5000" placeholder="Ask VJCT AI… (Enter to send, Shift+Enter for a new line)"></textarea>
+          <button id="vjctaiSend" class="vjctai-button primary"><span>Send</span><span aria-hidden="true">↑</span></button>
+        </div>
+        <div class="vjctai-chat-foot"><span>Private workspace · Read-only business context · No emails or external actions are sent</span><span id="vjctaiUsage">Ready</span></div>
+      </section>
+
+      <div class="vjctai-prompts">
+        <button data-prompt="Summarise the latest status of all eight VJCT agents and identify what needs attention.">Agent health review</button>
+        <button data-prompt="Review the latest open UK tenders and explain which ones need human verification.">Tender review</button>
+        <button data-prompt="Summarise the current VJCT sales pipeline and identify evidence gaps.">Sales pipeline</button>
+        <button data-prompt="Explain how the ten-provider router handles quotas, fallbacks and resets.">Provider routing</button>
+      </div>
+    </section>
+
+    <aside class="vjctai-side">
+      <section class="vjctai-panel">
+        <div class="vjctai-panel-head"><div><span class="vjctai-eyebrow">ROUTER STATUS</span><h2>Provider pool</h2></div><button id="vjctaiRefresh" class="vjctai-quiet">Refresh</button></div>
+        <p class="vjctai-muted">Providers are attempted in priority order. A provider that reaches a limit is cooled down until its known reset or retry time.</p>
+        <div id="vjctaiProviders" class="vjctai-provider-list"><div class="vjctai-loading">Loading provider status…</div></div>
+      </section>
+
+      <section class="vjctai-panel">
+        <span class="vjctai-eyebrow">USAGE & RESET POLICY</span><h2>How quota tracking works</h2>
+        <ul class="vjctai-policy-list">
+          <li>Track requests and actual input/output tokens separately.</li>
+          <li>Respect provider-specific RPM, TPM, daily and monthly limits.</li>
+          <li>Use Retry-After and published reset times when supplied.</li>
+          <li>Use a 24-hour cooldown only when a daily limit has no exact reset time.</li>
+          <li>Trial credits do not magically renew after 24 hours.</li>
+        </ul>
+        <div class="vjctai-note">Ten providers improve resilience; they cannot guarantee unlimited free usage. If every free allowance is exhausted, the assistant reports the earliest known retry time instead of inventing capacity.</div>
+      </section>
+
+      <section class="vjctai-panel">
+        <span class="vjctai-eyebrow">PROVIDER CONNECTIONS</span><h2>Connect API keys</h2>
+        <p class="vjctai-muted">Create keys with the providers below, then add them as Supabase Edge Function secrets. Never paste keys into this page or chat.</p>
+        <div class="vjctai-links">
+          <a href="https://aistudio.google.com/" target="_blank" rel="noopener">Google AI Studio ↗</a>
+          <a href="https://console.groq.com/keys" target="_blank" rel="noopener">Groq ↗</a>
+          <a href="https://dash.cloudflare.com/" target="_blank" rel="noopener">Cloudflare ↗</a>
+          <a href="https://openrouter.ai/keys" target="_blank" rel="noopener">OpenRouter ↗</a>
+          <a href="https://cloud.sambanova.ai/" target="_blank" rel="noopener">SambaNova ↗</a>
+          <a href="https://dashboard.cohere.com/api-keys" target="_blank" rel="noopener">Cohere ↗</a>
+          <a href="https://build.nvidia.com/" target="_blank" rel="noopener">NVIDIA NIM ↗</a>
+          <a href="https://cloud.cerebras.ai/" target="_blank" rel="noopener">Cerebras ↗</a>
+          <a href="https://cloud.siliconflow.com/" target="_blank" rel="noopener">SiliconFlow ↗</a>
+          <a href="https://app.hyperbolic.xyz/" target="_blank" rel="noopener">Hyperbolic ↗</a>
+        </div>
+      </section>
+    </aside>
+  </main>
+  <footer class="vjctai-footer"><span>VJ CloudTech Ltd · Private AI workspace</span><span>Provider quotas are estimated from observed usage and provider responses, not guaranteed capacity.</span></footer>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script>
+<script src="../supabase-config.js"></script>
+<script src="../supabase-auth.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
