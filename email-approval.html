@@ -15,26 +15,14 @@
 <main class="wrap">
 <section id="gate" class="panel login"><h1>Checking secure access…</h1><p class="muted">This page is restricted to the VJCT Director account with OneAuth verification.</p></section>
 <div id="app" class="hidden">
- <div class="intro"><h1>Email approvals</h1><p>Prepare business and tender emails, review the exact version, and approve before anything is sent externally.</p></div>
+ <div class="intro"><h1>Email approvals</h1><p>Review emails prepared automatically by VJCT. Approve to send the exact version shown, or deny it to prevent sending. This page is for review only; emails are created by VJCT workflows.</p></div>
  <div id="message" class="notice hidden" role="status"></div>
  <section id="selected" class="panel hidden"></section>
- <div class="layout">
-  <section class="panel">
-   <div class="row"><h2 id="formTitle">Prepare an email for approval</h2><button class="btn secondary" id="reconnectZoho" type="button">Reconnect Zoho Mail</button></div>
-   <p class="muted">All outgoing mail is sent from vjcloudtech@vjct.co.uk through the authorised Zoho mailbox. Submitting creates a pending request and sends an approval notification to the same address. It does not send the tender email.</p>
-   <form id="draftForm">
-    <div class="field"><label for="to">Recipient email</label><input id="to" type="email" maxlength="254" required placeholder="buyer@example.co.uk"></div>
-    <div class="field"><label for="subject">Subject</label><input id="subject" maxlength="300" required placeholder="Tender clarification – [reference]"></div>
-    <div class="field"><label for="body">Email message</label><textarea id="body" maxlength="50000" required placeholder="Write the complete email here…"></textarea></div>
-    <div class="actions"><button class="btn" id="submitDraft" type="submit">Submit for approval</button><button class="btn secondary hidden" id="cancelEdit" type="button">Cancel edit</button></div>
-   </form>
-  </section>
-  <aside class="panel">
-   <div class="row"><h2>Approval queue</h2><button class="btn secondary" id="refresh" type="button">Refresh</button></div>
-   <p class="muted">Pending, sent, denied and replaced outgoing email requests.</p>
-   <div id="list"><p class="muted">Loading approval requests…</p></div>
-  </aside>
- </div>
+ <section class="panel">
+  <div class="row"><h2>Approval queue</h2><button class="btn secondary" id="refresh" type="button">Refresh</button></div>
+  <p class="muted">Pending, sent and denied emails prepared by VJCT automation. Select an item to inspect its exact recipient, subject and message before deciding.</p>
+  <div id="list"><p class="muted">Loading approval requests…</p></div>
+ </section>
  <section class="panel"><h2>Approval audit trail</h2><p class="muted">Recorded actions, timestamps and the reviewed email version hash.</p><div id="audit"><p class="muted">Select an email request to view its audit history.</p></div></section>
 </div>
 </main><footer class="footer">VJ CLOUDTECH LTD · External emails require Director approval</footer>
@@ -44,7 +32,7 @@
 (()=>{
  const $=id=>document.getElementById(id), params=new URLSearchParams(location.search);
  const client=()=>window.VJSecureAuth?.client;
- let editingId=null, rows=[], selectedId=null, busy=false;
+ let rows=[], selectedId=null, busy=false;
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const when=s=>s?new Date(s).toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/London'}):'—';
  function notice(text,type=''){const el=$('message');el.textContent=text;el.className='notice'+(type?' '+type:'');el.classList.remove('hidden');}
@@ -64,21 +52,12 @@
   if(error){$('audit').innerHTML='<p class="muted">Audit details are not available.</p>';return;}
   $('audit').innerHTML=(data||[]).length?(data||[]).map(a=>'<article class="item"><strong>'+esc(a.action.replaceAll('_',' '))+'</strong><small>'+when(a.created_at)+' · '+esc(a.actor_user_id||'System')+'</small><small>Version hash: '+esc(a.payload_sha256||'—')+'</small></article>').join(''):'<p class="muted">No audit events recorded.</p>';
  }
- function clearForm(){
-  editingId=null;$('draftForm').reset();$('formTitle').textContent='Prepare an email for approval';$('submitDraft').textContent='Submit for approval';$('cancelEdit').classList.add('hidden');
- }
- function fillForm(row){
-  const mail=emailOf(row);editingId=row.id;$('to').value=mail.to||'';$('subject').value=mail.subject||'';$('body').value=mail.body||'';
-  $('formTitle').textContent='Edit draft · new approval required';$('submitDraft').textContent='Resubmit for fresh approval';$('cancelEdit').classList.remove('hidden');
-  window.scrollTo({top:0,behavior:'smooth'});
- }
  function renderSelected(row,requestedAction){
   selectedId=row.id;const mail=emailOf(row);const isPending=row.status==='pending';
   $('selected').classList.remove('hidden');
-  $('selected').innerHTML='<div class="row"><h2>Review email</h2><span class="pill">'+esc(statusText(row))+'</span></div><p class="muted">Created '+when(row.created_at)+' · Expires '+when(row.expires_at)+'</p><p><b>From:</b> vjcloudtech@vjct.co.uk</p><p><b>To:</b> '+esc(mail.to)+'</p><p><b>Subject:</b> '+esc(mail.subject)+'</p><div class="mail-preview">'+esc(mail.body)+'</div><p class="muted">This approval applies only to the exact recipient, subject and body shown above.</p>'+(isPending?'<div class="actions"><button class="btn" data-decision="approve" data-id="'+esc(row.id)+'">Approve & send</button><button class="btn danger" data-decision="deny" data-id="'+esc(row.id)+'">Deny</button><button class="btn edit" data-edit="'+esc(row.id)+'">Edit draft</button></div>':'')+'';
-  if(requestedAction==='edit'&&isPending)fillForm(row);
-  if(requestedAction==='approve'&&isPending)notice('Review the full email above, then choose “Approve & send” to confirm. Opening the email link has not sent anything.');
-  if(requestedAction==='deny'&&isPending)notice('Review the full email above, then choose “Deny” to confirm. Opening the email link has not rejected anything.');
+  $('selected').innerHTML='<div class="row"><h2>Review email</h2><span class="pill">'+esc(statusText(row))+'</span></div><p class="muted">Created '+when(row.created_at)+' · Expires '+when(row.expires_at)+'</p><p><b>From:</b> vjcloudtech@vjct.co.uk</p><p><b>To:</b> '+esc(mail.to)+'</p><p><b>Subject:</b> '+esc(mail.subject)+'</p><div class="mail-preview">'+esc(mail.body)+'</div><p class="muted">This approval applies only to the exact recipient, subject and message shown above. No edits or sends happen from opening this page.</p>'+(isPending?'<div class="actions"><button class="btn" data-decision="approve" data-id="'+esc(row.id)+'">Approve & send</button><button class="btn danger" data-decision="deny" data-id="'+esc(row.id)+'">Deny</button></div>':'')+'';
+  if(requestedAction==='approve'&&isPending)notice('Review the full email above, then choose “Approve & send” to confirm. Opening the notification has not sent anything.');
+  if(requestedAction==='deny'&&isPending)notice('Review the full email above, then choose “Deny” to confirm. Opening the notification has not rejected anything.');
   showAudit(row.id);
  }
  async function callApi(payload){
@@ -86,28 +65,12 @@
   if(error){let detail='';try{if(error.context?.clone){const j=await error.context.clone().json();detail=j.error||j.notification_error||'';}}catch{}throw new Error(detail||error.message||'Approval request failed.');}
   if(data?.error)throw new Error(data.error);return data;
  }
- $('draftForm').addEventListener('submit',async e=>{
-  e.preventDefault();if(busy)return;busy=true;$('submitDraft').disabled=true;clearNotice();
-  const email={to:$('to').value.trim(),subject:$('subject').value.trim(),body:$('body').value.trim()};
-  try{
-   const result=editingId?await callApi({action:'edit',id:editingId,email}):await callApi({action:'create',email});
-   clearForm();await refresh();
-   if(result.notification_sent)notice('Saved as pending approval. A three-action notification was sent to vjcloudtech@vjct.co.uk.','ok');
-   else notice('Saved as pending approval, but the notification could not be sent. '+(result.notification_error||'Reconnect Zoho with the messages.CREATE permission.'),'error');
-   if(result.id){const row=rows.find(x=>x.id===result.id);if(row)renderSelected(row,'');}
-  }catch(err){notice(err.message||String(err),'error');}
-  finally{busy=false;$('submitDraft').disabled=false;}
- });
- $('cancelEdit').addEventListener('click',clearForm);
- $('reconnectZoho').addEventListener('click',async()=>{try{const {data,error}=await client().functions.invoke('zoho-mail-oauth',{body:{action:'start'}});if(error)throw error;if(!data?.authorization_url)throw new Error(data?.error||'Zoho authorisation could not be started.');location.assign(data.authorization_url);}catch(e){notice(e.message||String(e),'error');}});
  $('refresh').addEventListener('click',()=>refresh().catch(e=>notice(e.message,'error')));
  $('list').addEventListener('click',e=>{
   const btn=e.target.closest('[data-open]');if(!btn)return;
   const row=rows.find(x=>x.id===btn.dataset.open);if(row)renderSelected(row,'');
  });
  $('selected').addEventListener('click',async e=>{
-  const edit=e.target.closest('[data-edit]');
-  if(edit){const row=rows.find(x=>x.id===edit.dataset.edit);if(row)fillForm(row);return;}
   const action=e.target.closest('[data-decision]');if(!action||busy)return;
   const row=rows.find(x=>x.id===action.dataset.id);if(!row)return;
   const decision=action.dataset.decision;
@@ -115,8 +78,8 @@
   if(!confirm(prompt))return;
   busy=true;action.disabled=true;clearNotice();
   try{
-   const result=await callApi({action:decision,id:row.id});
-   notice(decision==='approve'?'Email approved and sent through Zoho Mail.': 'Email request denied.','ok');
+   await callApi({action:decision,id:row.id});
+   notice(decision==='approve'?'Email approved and sent through Zoho Mail.':'Email request denied.','ok');
    await refresh();const updated=rows.find(x=>x.id===row.id);if(updated)renderSelected(updated,'');await showAudit(row.id);
   }catch(err){notice(err.message||String(err),'error');}
   finally{busy=false;}
@@ -132,16 +95,6 @@
   $('gate').classList.add('hidden');$('app').classList.remove('hidden');
   await refresh();
   const id=params.get('id'), action=params.get('action');
-  if(params.get('draft')==='1'){
-   const tender=params.get('tender')||'the tender opportunity';
-   const buyer=params.get('buyer')||'Procurement Team';
-   const source=params.get('url')||'';
-   const deadline=params.get('deadline')?new Date(params.get('deadline')).toLocaleDateString('en-GB',{timeZone:'Europe/London'}):'Not recorded';
-   $('to').value='';
-   $('subject').value='Tender enquiry – '+tender;
-   $('body').value='Dear '+buyer+' Team,\\n\\nWe are reviewing the tender opportunity “'+tender+'” and would appreciate your guidance on the following point(s):\\n\\n[Add your specific clarification question or message here.]\\n\\nTender notice: '+source+'\\nSubmission deadline: '+deadline+'\\n\\nThank you for your time. We look forward to hearing from you.\\n\\nKind regards,\\nVJ CloudTech';
-   notice('A tender email draft has been prepared. Add the buyer’s email address and complete the message, then submit it for Director approval. It will not be sent automatically.','ok');
-  }
   if(id){const row=rows.find(x=>x.id===id);if(row)renderSelected(row,action||'');else notice('The linked approval request was not found or is no longer available.','error');}
  }
  start().catch(e=>{$('gate').innerHTML='<h1>Access unavailable</h1><p class="muted">'+esc(e.message||String(e))+'</p><a href="login.html">Sign in</a> · <a href="command-centre.html">Command Centre</a>';});
