@@ -128,7 +128,7 @@ async function runGeminiResearch(prompt: string): Promise<{text:string;citations
 async function runGroqResearch(prompt: string): Promise<{text:string;citations:Array<{url:string;title:string}>;model:string}> {
   const apiKey = Deno.env.get("GROQ_API_KEY") || "";
   if (!apiKey) throw new Error("GROQ_API_KEY is not configured.");
-  const model = Deno.env.get("GROQ_AGENT_MODEL") || "openai/gpt-oss-120b";
+  const model = Deno.env.get("GROQ_AGENT_MODEL") || "openai/gpt-oss-20b";
   let response: Response;
   for (let attempt = 0; attempt < 3; attempt++) {
     response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
@@ -147,11 +147,11 @@ async function runGroqResearch(prompt: string): Promise<{text:string;citations:A
         stream: false
       })
     });
-    if (response.status !== 429 || attempt === 2) break;
+    if (![429, 500, 502, 503, 504].includes(response.status) || attempt === 2) break;
     const errorText = await response.clone().text();
     const retryHeader = Number(response.headers.get("retry-after") || 0);
     const retryBody = Number(errorText.match(/try again in\\s+([0-9.]+)s/i)?.[1] || 0);
-    const waitSeconds = Math.min(60, Math.max(5, retryHeader || retryBody || 15));
+    const waitSeconds = Math.min(60, Math.max(5, retryHeader || retryBody || (response.status >= 500 ? 5 : 15)));
     console.warn("Groq rate limit reached; retrying after", waitSeconds, "seconds.");
     await new Promise(resolve => setTimeout(resolve, waitSeconds * 1000));
   }
