@@ -154,6 +154,47 @@ function enrichCitations(text: string, citations: Array<{url:string;title:string
 
 
 
+
+async function searchTavilyForAgent(agentId:string): Promise<Array<Record<string,unknown>>> {
+  const apiKey = Deno.env.get("TAVILY_API_KEY") || "";
+  if (!apiKey) return [];
+  const queries: Record<string,string> = {
+    "VJCT-AGENT-002":"UK and EU open SAP cloud HR payroll integration software and cybersecurity procurement opportunities 2026 2027",
+    "VJCT-AGENT-003":"UK Microsoft 365 Azure Power Platform cloud migration and managed support opportunities SMEs public sector 2026",
+    "VJCT-AGENT-004":"UK and EU SAP SuccessFactors payroll ERP integration implementation support tenders 2026 2027",
+    "VJCT-AGENT-005":"UK SME AI automation software development cloud security and digital transformation opportunities 2026",
+    "VJCT-AGENT-006":"UK SMEs hospitality local services recent SAP HR payroll cloud Microsoft 365 AI automation and cybersecurity needs 2026",
+    "VJCT-AGENT-007":"UK SME technology consulting demand trends SAP cloud AI automation digital marketing 2026",
+  };
+  const query = queries[agentId];
+  if (!query) return [];
+  const response = await fetch("https://api.tavily.com/search", {
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    signal:AbortSignal.timeout(15000),
+    body:JSON.stringify({
+      api_key:apiKey,
+      query,
+      search_depth:"basic",
+      topic:"general",
+      max_results:5,
+      include_answer:false,
+      include_raw_content:false,
+      include_images:false,
+    }),
+  });
+  if (!response.ok) throw new Error("Tavily search returned HTTP " + response.status);
+  const payload = await response.json();
+  const results = Array.isArray(payload.results) ? payload.results as Array<Record<string,unknown>> : [];
+  return results.slice(0,5).map(item=>({
+    title:String(item.title||""),
+    url:String(item.url||""),
+    content:String(item.content||"").slice(0,900),
+    score:Number(item.score||0),
+    published_date:item.published_date||null,
+  })).filter(item=>String(item.url).startsWith("https://") && item.title);
+}
+
 async function searchTedOpenNotices(): Promise<Array<Record<string,unknown>>> {
   const endpoint = "https://api.ted.europa.eu/v3/notices/search";
   const response = await fetch(endpoint, {
@@ -365,7 +406,7 @@ async function runGroqResearch(prompt: string, useBrowserSearch = true): Promise
         reasoning_effort: "low",
         temperature: 1,
         // Keep the reservation below Groq's 8,000 TPM free-tier ceiling.
-        max_completion_tokens: useBrowserSearch ? 2500 : 1800,
+        max_completion_tokens: useBrowserSearch ? 1400 : 1200,
         stream: false
       })
     });
@@ -651,6 +692,11 @@ Deno.serve(async (req: Request) => {
       agent_id: agentId, status: "running", trigger_type: scheduled ? "scheduled" : "manual", started_at: new Date().toISOString(), ...(user?.id ? { requested_by: user.id } : {}),
     }]);
     executionId = created?.[0]?.id || null;
+  let tavilySearchContext: Array<Record<string,unknown>> = [];
+  if (agentId !== "VJCT-AGENT-001" && agentId !== "VJCT-AGENT-008") {
+    try { tavilySearchContext = await searchTavilyForAgent(agentId); }
+    catch (searchError) { console.warn("Tavily search unavailable:", searchError instanceof Error ? searchError.message : String(searchError)); }
+  }
   let tedTenderContext: Array<Record<string,unknown>> = [];
   if (agentId === "VJCT-AGENT-001") {
     try { tedTenderContext = await searchTedOpenNotices(); }
@@ -660,6 +706,7 @@ Deno.serve(async (req: Request) => {
       "You are " + agent.name + " for VJ Cloud Tech Ltd (VJCT), a UK-based small technology consultancy.",
       "Company service areas to investigate: SAP cloud/SuccessFactors/payroll/integration; Microsoft cloud and business productivity; AI-enabled solutions; cloud infrastructure, security and software development.",
       agentId === "VJCT-AGENT-001" ? "Official TED active competition notices already checked for future deadlines, GPA coverage marked yes and no reserved participation: " + JSON.stringify(tedTenderContext) : "",
+      tavilySearchContext.length ? "Current web search snippets from Tavily. Treat each URL as a candidate source; verify claims against the snippet and do not invent facts: " + JSON.stringify(tavilySearchContext) : "",
       "Do not claim a capability, certification, customer, partner authorisation, turnover, insurance cover, staffing level or delivery track record unless verified in evidence supplied here. Treat company marketing claims as unverified until evidenced.",
       agentId === "VJCT-AGENT-008" ? "Do not perform web research or tender scanning. Review only the supplied authorised mailbox records. Identify message intent, urgency, action required, and any reply that is genuinely needed." : "Perform fresh web research now. Prioritise current, source-backed opportunities and changes. For each finding provide title, organisation/buyer, country, published/updated date if available, deadline if applicable, value if stated, fit to VJCT, eligibility gaps, risks and direct source URLs.",
       "Separate VERIFIED FACTS, ANALYST ASSESSMENT and UNVERIFIED / NEEDS CHECKING. Never invent deadlines, values, source references or eligibility. Say explicitly when you find no suitable current opportunities.",
@@ -686,12 +733,12 @@ Deno.serve(async (req: Request) => {
     const providers: Array<{name:string;run:()=>Promise<{text:string;citations:Array<{url:string;title:string}>;model:string}>}> = [];
     // Use OpenAI when configured; otherwise Groq is the free-tier primary and Gemini is fallback.
     if (Deno.env.get("OPENAI_API_KEY")) providers.push({ name: "OpenAI", run: () => runOpenAIResearch(prompt, agent.domains) });
-    if (Deno.env.get("GROQ_API_KEY")) providers.push({ name: "Groq", run: () => runGroqResearch(prompt, agentId !== "VJCT-AGENT-008") });
+    if (Deno.env.get("GROQ_API_KEY")) providers.push({ name: "Groq", run: () => runGroqResearch(prompt, agentId !== "VJCT-AGENT-008" && agentId !== "VJCT-AGENT-001" && tavilySearchContext.length === 0) });
     if (agentId === "VJCT-AGENT-008" && Deno.env.get("CLOUDFLARE_ACCOUNT_ID") && Deno.env.get("CLOUDFLARE_API_TOKEN")) providers.push({ name: "Cloudflare Workers AI", run: () => runCloudflareResearch(prompt) });
     if (Deno.env.get("GEMINI_API_KEY") && agentId !== "VJCT-AGENT-008") providers.push({ name: "Gemini", run: () => runGeminiResearch(prompt) });
     if (!providers.length) throw new Error("No AI provider keys are configured. Add GEMINI_API_KEY, GROQ_API_KEY and/or OPENAI_API_KEY.");
     for (const provider of providers) {
-      const usesSearch = agentId !== "VJCT-AGENT-008";
+      const usesSearch = agentId !== "VJCT-AGENT-008" && agentId !== "VJCT-AGENT-001" && tavilySearchContext.length === 0;
       if (provider.name === "Groq" && !(await canUseGroqBudget(url,restKey,restToken,prompt,usesSearch))) {
         const reason = "Groq skipped by local quota guard; estimated request would exceed the safe free-tier token budget.";
         providerErrors.push(provider.name + ": " + reason);
@@ -702,7 +749,9 @@ Deno.serve(async (req: Request) => {
         research = await provider.run();
         selectedProvider = provider.name;
         const usage = (research as any).usage || {};
-        await recordAiProviderUsage(url,restKey,restToken,provider.name,Number(usage.input_tokens||0),Number(usage.output_tokens||0),200,null,"healthy",null);
+        const inputTokens = Number(usage.input_tokens || Math.ceil(prompt.length/4));
+        const outputTokens = Number(usage.output_tokens || Math.ceil(String(research.text||"").length/4));
+        await recordAiProviderUsage(url,restKey,restToken,provider.name,inputTokens,outputTokens,200,null,"healthy",null);
         break;
       } catch (providerError) {
         const reason = providerError instanceof Error ? providerError.message : "Unknown provider error";
@@ -720,6 +769,9 @@ Deno.serve(async (req: Request) => {
     const structured = structuredResult.data || {};
     const text = structuredResult.cleanText;
     const citations = enrichCitations(text, research.citations);
+    for (const item of tavilySearchContext) {
+      if (!citations.some(c => c.url === item.url)) citations.push({url:String(item.url),title:String(item.title)});
+    }
     if (agentId === "VJCT-AGENT-001") {
       for (const item of tedTenderContext) {
         if (!citations.some(c => c.url === item.source_url)) citations.push({ url:String(item.source_url), title:String(item.title) });
