@@ -579,10 +579,10 @@ Deno.serve(async (req: Request) => {
     let research: {text:string;citations:Array<{url:string;title:string}>;model:string} | null = null;
     let selectedProvider = "";
     const providers: Array<{name:string;run:()=>Promise<{text:string;citations:Array<{url:string;title:string}>;model:string}>}> = [];
-    // OpenAI is the primary provider for VJCT; free-tier providers remain fallbacks.
+    // Use OpenAI when configured; otherwise Groq is the free-tier primary and Gemini is fallback.
     if (Deno.env.get("OPENAI_API_KEY")) providers.push({ name: "OpenAI", run: () => runOpenAIResearch(prompt, agent.domains) });
-    if (Deno.env.get("GEMINI_API_KEY")) providers.push({ name: "Gemini", run: () => runGeminiResearch(prompt) });
     if (Deno.env.get("GROQ_API_KEY")) providers.push({ name: "Groq", run: () => runGroqResearch(prompt, agentId !== "VJCT-AGENT-008") });
+    if (Deno.env.get("GEMINI_API_KEY") && agentId !== "VJCT-AGENT-008") providers.push({ name: "Gemini", run: () => runGeminiResearch(prompt) });
     if (!providers.length) throw new Error("No AI provider keys are configured. Add GEMINI_API_KEY, GROQ_API_KEY and/or OPENAI_API_KEY.");
     for (const provider of providers) {
       try {
@@ -602,6 +602,11 @@ Deno.serve(async (req: Request) => {
     const structured = structuredResult.data || {};
     const text = structuredResult.cleanText;
     const citations = enrichCitations(text, research.citations);
+    if (agentId === "VJCT-AGENT-001") {
+      for (const item of tedTenderContext) {
+        if (!citations.some(c => c.url === item.source_url)) citations.push({ url:String(item.source_url), title:String(item.title) });
+      }
+    }
     const emailApprovalResults: Array<Record<string,unknown>> = [];
     let emailDrafts = Array.isArray(structured.email_drafts) ? structured.email_drafts as Array<Record<string,unknown>> : [];
     if (agentId === "VJCT-AGENT-008" && !emailDrafts.length) {
@@ -640,37 +645,46 @@ Deno.serve(async (req: Request) => {
         }
       }
     }
-    const result = { model: research.model, email_approvals: emailApprovalResults };
+    const result = { model: research.model, email_approvals: emailApprovalResults, tender_opportunities: tedTenderContext };
 
     const finishedAt = new Date().toISOString();
-    if (agentId === "VJCT-AGENT-001" && Array.isArray(structured.opportunities)) {
-      for (const raw of structured.opportunities as Array<Record<string,unknown>>) {
-        const title = String(raw.title || "").trim();
-        const sourceUrl = String(raw.source_url || "").trim();
-        const sourceName = String(raw.source_name || "").trim();
-        const deadlineRaw = String(raw.deadline_at || "").trim();
-        const deadline = deadlineRaw ? new Date(deadlineRaw) : null;
-        const isSearchPage = /(?:exa\.ai\/search|google\.[^/]+\/search|bing\.com\/search|search\.brave\.com|duckduckgo\.com\/\?q=)/i.test(sourceUrl);
-        // Only save live tenders with a direct source URL, a named source and a future deadline.
-        if (!title || !sourceName || !/^https:\/\//i.test(sourceUrl) || isSearchPage ||
-            !deadline || !Number.isFinite(deadline.getTime()) || deadline.getTime() <= Date.now()) continue;
-        const existing = await rest(url, restKey, restToken, "opportunities?source_url=eq." + encodeURIComponent(sourceUrl) + "&select=id");
+    let savedTenderCount = 0;
+    if (agentId === "VJCT-AGENT-001") {
+      for (const item of tedTenderContext) {
+        const existing = await rest(url,restKey,restToken,"opportunities?source_name=eq.TED&source_external_id=eq."+encodeURIComponent(String(item.id))+"&select=id");
         if (Array.isArray(existing) && existing.length) continue;
         const row:Record<string,unknown> = {
-          agent_id:agentId,title,buyer_or_customer:String(raw.buyer_or_customer || "Buyer not confirmed"),
-          description:String(raw.description || ""),category:"public_tender",country:String(raw.country || "UK"),
-          source_name:sourceName,source_url:sourceUrl,source_external_id:String(raw.source_external_id || ""),
-          deadline_at:deadline.toISOString(),verification_status:"unverified",status:"new",
-          recommendation:["bid","no_bid","needs_review"].includes(String(raw.recommendation))?String(raw.recommendation):"needs_review",
-          evidence:{citations:citations.filter(c=>c.url===sourceUrl),checked_by:"agent research; human verification required"},
+          agent_id:agentId,
+          title:String(item.title),
+          buyer_or_customer:String(item.buyer),
+          description:String(item.description),
+          category:String(item.category || "public_tender"),
+          country:String(item.country),
+          source_name:"TED",
+          source_url:String(item.source_url),
+          source_external_id:String(item.id),
+          source_fingerprint:"TED:"+String(item.id),
+          published_at:item.published_at,
+          deadline_at:item.deadline_at,
+          contract_value_max:item.value,
+          currency:item.currency,
+          verification_status:"verified",
+          verified_at:item.verified_at,
+          suitability_score:item.score,
+          recommendation:"needs_review",
+          status:"new",
+          evidence:item.eligibility_evidence,
         };
-        for (const key of ["published_at","contract_value_min","contract_value_max","currency","suitability_score"]) {
-          if (raw[key] !== undefined && raw[key] !== null && raw[key] !== "") row[key]=raw[key];
-        }
         if (user?.id) { row.owner_id=user.id; row.created_by=user.id; }
         await rest(url,restKey,restToken,"opportunities","POST",[row]);
+        savedTenderCount += 1;
       }
     }
+    const reportText = agentId === "VJCT-AGENT-001" && tedTenderContext.length
+      ? text + "\\n\\n## Verified active TED tender opportunities\\n" +
+        tedTenderContext.map((item,index)=>"- **"+String(item.title)+"** — "+String(item.buyer)+", "+String(item.country)+"; closing date "+String(item.deadline_at).slice(0,10)+"; GPA covered, participation not reserved; SME suitability "+(item.sme_suitable===null?"not stated":item.sme_suitable?"yes":"no")+". [Official TED notice]("+String(item.source_url)+")").join("\\n") +
+        "\\n\\nThese notices are active competitions with future deadlines. GPA coverage is marked yes and reserved participation none; UK supplier access still depends on the contract's covered service, threshold, lot rules and qualification requirements. Review each notice before deciding to bid."
+      : text;
     if (agentId === "VJCT-AGENT-006" && Array.isArray(structured.leads)) {
       for (const raw of structured.leads as Array<Record<string,unknown>>) {
         const organisation = String(raw.organisation_name || "").trim();
@@ -698,15 +712,15 @@ Deno.serve(async (req: Request) => {
     await rest(url, restKey, restToken, "reports", "POST", [{
       report_type: agentId === "VJCT-ORCHESTRATOR-001" ? "coordinator_daily" : "agent_research",
       title: agent.name + " — Research Report",
-      content: { markdown: text, citations, model: result.model || "unknown", provider: selectedProvider, email_approvals: emailApprovalResults },
+      content: { markdown: reportText, citations, model: result.model || "unknown", provider: selectedProvider, email_approvals: emailApprovalResults, tender_opportunities: tedTenderContext },
       verification_notes: ["Web research executed by " + selectedProvider + " with provider search grounding.", "All findings require human verification before commercial decisions."],
       generated_by_agent: agentId,
       generated_at: finishedAt,
       ...(user?.id ? { created_by: user.id } : {}),
     }]);
     await rest(url, restKey, restToken, "agent_executions?id=eq." + encodeURIComponent(executionId || "") , "PATCH", {
-      status: "completed", completed_at: finishedAt, summary: text.slice(0, 1200),
-      result: { markdown: text, citations, email_approvals: emailApprovalResults }, items_found: citations.length + emailApprovalResults.length, items_verified: 0, error_count: emailApprovalResults.filter(item => item.status === "error").length,
+      status: "completed", completed_at: finishedAt, summary: reportText.slice(0, 1200),
+      result: { markdown: reportText, citations, email_approvals: emailApprovalResults, tender_opportunities: tedTenderContext }, items_found: citations.length + emailApprovalResults.length, items_verified: tedTenderContext.length, error_count: emailApprovalResults.filter(item => item.status === "error").length,
     });
     await rest(url, restKey, restToken, "agents?agent_id=eq." + encodeURIComponent(agentId), "PATCH", {
       status: "configured", last_execution_at: finishedAt,
@@ -715,7 +729,7 @@ Deno.serve(async (req: Request) => {
       execution_id: executionId, agent_id: agentId, level: "info", event_type: "research_completed",
       message: "Web research completed. Findings are unverified until reviewed.", metadata: { citation_count: citations.length, provider: selectedProvider, model: result.model || "unknown" },
     }]);
-    return json({ ok: true, execution_id: executionId, report: text, citations, provider: selectedProvider, model: result.model || "unknown" });
+    return json({ ok: true, execution_id: executionId, report: reportText, citations, provider: selectedProvider, model: result.model || "unknown", tender_count:tedTenderContext.length, saved_tender_count:savedTenderCount, email_approvals:emailApprovalResults });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Research failed";
     if (executionId) {
