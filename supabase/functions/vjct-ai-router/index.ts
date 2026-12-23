@@ -250,7 +250,7 @@ async function statusPayload(ctx:any){
       const h=health.find(x=>x.provider_id===p.id)||null;
       const configured=isConfigured(p);
       const cooldown=h?.cooldown_until&&new Date(h.cooldown_until).getTime()>now?h.cooldown_until:null;
-      return {id:p.id,label:p.label,model:getModel(p),configured,key_present:hasProviderKey(p),env_key:p.envKey,consent_env:p.consentEnv||null,consent_required:Boolean(p.consentEnv&&Deno.env.get(p.consentEnv)!=="true"&&hasProviderKey(p)),access:p.access,limit_note:p.limitNote,reset_policy:p.reset,
+      return {id:p.id,label:p.label,model:getModel(p),configured,key_present:hasProviderKey(p),env_key:p.needsAccount?p.envKey+" + CLOUDFLARE_ACCOUNT_ID":p.envKey,consent_env:p.consentEnv||null,consent_required:Boolean(p.consentEnv&&Deno.env.get(p.consentEnv)!=="true"&&hasProviderKey(p)),access:p.access,limit_note:p.limitNote,reset_policy:p.reset,
         state:!configured?"not_configured":(cooldown?"cooling_down":(h?.state||"ready")),
         cooldown_until:cooldown,last_status:h?.last_status||null,last_error:h?.last_error||null,last_success_at:h?.last_success_at||null,
         usage:windows.filter(x=>x.provider_id===p.id).slice(0,3)};
