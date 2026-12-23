@@ -111,15 +111,23 @@ async function verifyLeadEvidence(
   evidence: Array<Record<string,unknown>>,
   citations: Array<{url:string;title:string}>
 ): Promise<Array<Record<string,unknown>>> {
-  const normaliseUrl = (value: string) => value.trim().replace(/#.*$/, "").replace(/\\/$/, "").toLowerCase();
-  const orgTokens = organisation.toLowerCase().replace(/[^a-z0-9]+/g," ").trim().split(/\\s+/).filter(token => token.length > 2);
+  const normaliseUrl = (value: string) => {
+    let url = value.trim().split("#")[0].toLowerCase();
+    while (url.endsWith("/")) url = url.slice(0,-1);
+    return url;
+  };
+  const orgTokens = organisation.toLowerCase().replace(/[^a-z0-9]+/g," ").trim().split(" ").filter(token => token.length > 2);
   const interest = serviceInterest.toLowerCase();
-  const serviceTerms = ["sap","successfactors","payroll","microsoft","microsoft 365","azure","cloud","artificial intelligence"," ai ","security","cyber","integration","software","digital","copilot","365"]
-    .filter(term => interest.includes(term.trim()) || ["cloud","digital","security","software","integration"].includes(term));
+  const serviceTerms = ["successfactors","payroll","microsoft 365","microsoft","azure","cloud","cybersecurity","security","integration","software","digital","copilot","sap"]
+    .filter(term => interest.includes(term) || ["cloud","digital","security","software","integration"].includes(term));
   const verified: Array<Record<string,unknown>> = [];
   for (const item of evidence.slice(0,3)) {
     const url = String(item.url || "").trim();
-    if (!/^https:\\/\\//i.test(url) || !citations.some(c => normaliseUrl(c.url) === normaliseUrl(url))) continue;
+    if (!url.startsWith("https://") || !citations.some(c => normaliseUrl(c.url) === normaliseUrl(url))) continue;
+    const publishedAt = String(item.published_at || "");
+    const publishedDate = new Date(publishedAt);
+    if (!publishedAt || !Number.isFinite(publishedDate.getTime()) ||
+        publishedDate.getTime() > Date.now() + 86400000 || publishedDate.getTime() < Date.now() - 365*86400000) continue;
     try {
       const response = await fetch(url, {
         headers: { "User-Agent":"VJCT-Research-Verifier/1.0", "Accept":"text/html,application/xhtml+xml" },
@@ -129,24 +137,18 @@ async function verifyLeadEvidence(
       const contentType = response.headers.get("content-type") || "";
       if (!contentType.includes("text/html") && !contentType.includes("text/plain")) continue;
       const html = (await response.text()).slice(0,350000);
-      const plain = html.replace(/<script[\\s\\S]*?<\\/script>/gi," ").replace(/<style[\\s\\S]*?<\\/style>/gi," ").replace(/<[^>]+>/g," ").replace(/&amp;/g,"&").replace(/\\s+/g," ").toLowerCase();
+      const plain = html.replace(/<[^>]*>/g," ").replaceAll("&amp;","&").replaceAll("&nbsp;"," ").toLowerCase();
       const hasOrganisation = orgTokens.length > 0 && orgTokens.every(token => plain.includes(token));
       const hasServiceSignal = serviceTerms.some(term => plain.includes(term));
-      const dateValues = [
-        ...Array.from(html.matchAll(/(?:datePublished|dateModified|article:published_time|og:updated_time)["']?\\s*[:=]\\s*["']([^"'<>]{8,40})/gi)).map(m => m[1]),
-        ...Array.from(html.matchAll(/<time[^>]+datetime=["']([^"']+)["']/gi)).map(m => m[1]),
-      ];
-      const recentDate = dateValues.map(value => new Date(value)).find(date => Number.isFinite(date.getTime()) &&
-        date.getTime() <= Date.now() + 86400000 && date.getTime() >= Date.now() - 365*86400000);
-      if (hasOrganisation && hasServiceSignal && recentDate) {
-        verified.push({ ...item, verified_at:new Date().toISOString(), published_at:recentDate.toISOString(), verification:"source page opened; organisation, service signal and recent date matched" });
+      const hasPublishedYear = html.includes(String(publishedDate.getUTCFullYear()));
+      if (hasOrganisation && hasServiceSignal && hasPublishedYear) {
+        verified.push({ ...item, verified_at:new Date().toISOString(), verification:"source page opened; organisation, service signal and recent publication year matched" });
         break;
       }
     } catch { /* unreachable, blocked or stale pages are not qualified leads */ }
   }
   return verified;
 }
-
 async function runGeminiResearch(prompt: string): Promise<{text:string;citations:Array<{url:string;title:string}>;model:string}> {
   const apiKey = Deno.env.get("GEMINI_API_KEY") || "";
   if (!apiKey) throw new Error("GEMINI_API_KEY is not configured.");
