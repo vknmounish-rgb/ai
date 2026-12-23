@@ -105,6 +105,120 @@ function enrichCitations(text: string, citations: Array<{url:string;title:string
 }
 
 
+
+async function searchTedOpenNotices(): Promise<Array<Record<string,unknown>>> {
+  const endpoint = "https://api.ted.europa.eu/v3/notices/search";
+  const response = await fetch(endpoint, {
+    method:"POST",
+    headers:{"Content-Type":"application/json","Accept":"application/json"},
+    signal:AbortSignal.timeout(20000),
+    body:JSON.stringify({
+      query:"(classification-cpv=72* OR classification-cpv=48*) AND form-type=competition AND publication-date>=today(-180) SORT BY publication-date DESC",
+      fields:["publication-number","notice-type","form-type","notice-title","buyer-name","buyer-country","classification-cpv","publication-date","deadline-receipt-tender-date-lot","estimated-value-proc","estimated-value-cur-proc"],
+      limit:100,page:1,scope:"ACTIVE",checkQuerySyntax:false,paginationMode:"PAGE_NUMBER",
+    }),
+  });
+  if (!response.ok) throw new Error("TED search returned HTTP " + response.status);
+  const payload = await response.json();
+  const notices = Array.isArray(payload.notices) ? payload.notices as Array<Record<string,unknown>> : [];
+  const pickText = (value: unknown): string => {
+    if (typeof value === "string") return value;
+    if (Array.isArray(value)) return String(value[0] || "");
+    if (value && typeof value === "object") {
+      const obj = value as Record<string,unknown>;
+      if (typeof obj.eng === "string") return obj.eng;
+      if (Array.isArray(obj.eng)) return String(obj.eng[0] || "");
+      const first = Object.values(obj)[0];
+      if (typeof first === "string") return first;
+      if (Array.isArray(first)) return String(first[0] || "");
+    }
+    return "";
+  };
+  const parseTedDate = (value: unknown): Date | null => {
+    const raw = String(value || "").trim();
+    if (raw.length < 10) return null;
+    const zone = raw.slice(10) || "Z";
+    const parsed = new Date(raw.slice(0,10) + "T00:00:00" + zone);
+    return Number.isFinite(parsed.getTime()) ? parsed : null;
+  };
+  const countryNames: Record<string,string> = {
+    LTU:"Lithuania",POL:"Poland",DEU:"Germany",GRC:"Greece",ESP:"Spain",ITA:"Italy",
+    BEL:"Belgium",ROU:"Romania",HUN:"Hungary",SWE:"Sweden",BGR:"Bulgaria",
+    CZE:"Czechia",HRV:"Croatia",NOR:"Norway",FRA:"France",IRL:"Ireland",NLD:"Netherlands",
+  };
+  const keywords = ["sap","erp","payroll","human resources","cloud","azure","microsoft","cyber","security","mfa","audit","software","it services","digital","platform","data","integration","support","network","firewall","application","development","system"];
+  const candidates = notices.map(notice => {
+    const id = String(notice["publication-number"] || "").trim();
+    const title = pickText(notice["notice-title"]);
+    const buyer = pickText(notice["buyer-name"]);
+    const countryCode = String((notice["buyer-country"] as unknown[])?.[0] || "");
+    const cpv = Array.isArray(notice["classification-cpv"]) ? (notice["classification-cpv"] as unknown[]).map(String) : [];
+    const deadlines = Array.isArray(notice["deadline-receipt-tender-date-lot"]) ? notice["deadline-receipt-tender-date-lot"] as unknown[] : [];
+    const futureDeadlines = deadlines.map(parseTedDate).filter((date): date is Date => Boolean(date && date.getTime() > Date.now())).sort((a,b)=>a.getTime()-b.getTime());
+    const titleLower = title.toLowerCase();
+    const score = keywords.reduce((total,keyword)=>total+(titleLower.includes(keyword)?(keyword==="sap"||keyword==="erp"||keyword==="cloud"||keyword==="azure"||keyword==="microsoft"?14:7):0),40);
+    return {
+      id,title,buyer,country:countryNames[countryCode] || countryCode,country_code:countryCode,cpv,
+      notice_type:String(notice["notice-type"] || ""),form_type:String(notice["form-type"] || ""),
+      published_at:parseTedDate(notice["publication-date"])?.toISOString() || null,
+      deadline_at:futureDeadlines[0]?.toISOString() || null,
+      value:Number(notice["estimated-value-proc"] || 0) || null,
+      currency:String(notice["estimated-value-cur-proc"] || "") || null,
+      score:Math.min(92,score),
+    };
+  }).filter(item => item.id && item.title && item.buyer && item.notice_type === "cn-standard" &&
+    item.form_type === "competition" && item.deadline_at &&
+    !/(cancelled|canceled|withdrawn|awarded|nutrauktas|terminated)/i.test(item.title) &&
+    keywords.some(keyword => item.title.toLowerCase().includes(keyword)))
+    .sort((a,b)=>Number(b.score)-Number(a.score) || new Date(String(a.deadline_at)).getTime()-new Date(String(b.deadline_at)).getTime())
+    .slice(0,30);
+  const verified: Array<Record<string,unknown>> = [];
+  for (let offset=0; offset<candidates.length && verified.length<12; offset+=6) {
+    const batch = candidates.slice(offset,offset+6);
+    const checked = await Promise.all(batch.map(async candidate => {
+      try {
+        const sourceUrl = "https://ted.europa.eu/en/notice/" + candidate.id + "/html";
+        const page = await fetch(sourceUrl, {
+          headers:{"Accept":"text/html","User-Agent":"VJCT-Tender-Verification/1.0"},
+          signal:AbortSignal.timeout(6000),
+        });
+        if (!page.ok) return null;
+        const html = (await page.text()).slice(0,400000);
+        const lower = html.toLowerCase();
+        if (!lower.includes(String(candidate.id).toLowerCase())) return null;
+        const gpaPos = lower.indexOf("government procurement agreement (gpa)");
+        const gpaYes = gpaPos >= 0 && lower.slice(gpaPos,gpaPos+700).includes("indicator.true");
+        const reservedPos = lower.indexOf("reserved participation");
+        const notReserved = reservedPos >= 0 && lower.slice(reservedPos,reservedPos+700).includes("reserved-procurement.none");
+        if (!gpaYes || !notReserved) return null;
+        const smePos = lower.indexOf("suitable for small and medium-sized enterprises");
+        const smeSuitable = smePos >= 0 ? lower.slice(smePos,smePos+500).includes("indicator.true") : null;
+        const titleLower = String(candidate.title).toLowerCase();
+        let category = "IT services";
+        if (titleLower.includes("sap") || titleLower.includes("erp") || titleLower.includes("payroll")) category = "ERP and business systems";
+        else if (titleLower.includes("cloud") || titleLower.includes("azure") || titleLower.includes("microsoft")) category = "Cloud services";
+        else if (titleLower.includes("cyber") || titleLower.includes("security") || titleLower.includes("mfa") || titleLower.includes("firewall")) category = "Cybersecurity";
+        else if (titleLower.includes("software") || titleLower.includes("platform") || titleLower.includes("development")) category = "Software and digital services";
+        const description = "Official active TED competition notice. GPA coverage is marked yes and reserved participation is marked none on the notice. UK supplier access is therefore potentially available under the GPA, subject to the covered service/threshold, tender conditions, local-language requirements and qualification criteria. SME suitability: " + (smeSuitable === null ? "not stated" : smeSuitable ? "yes" : "no") + ". Review the full notice before deciding whether VJCT can meet the requirements.";
+        return {
+          ...candidate,
+          source_name:"TED",
+          source_url:sourceUrl,
+          category,
+          description,
+          verification_status:"verified",
+          verified_at:new Date().toISOString(),
+          recommendation:"needs_review",
+          sme_suitable:smeSuitable,
+          eligibility_evidence:{gpa_covered:true,reserved_participation:false,sme_suitable:smeSuitable,uk_supplier_access:"potential under GPA; confirm notice scope and thresholds",notice_page_checked:true},
+        };
+      } catch { return null; }
+    }));
+    for (const item of checked) if (item) verified.push(item);
+  }
+  return verified.slice(0,12);
+}
+
 async function verifyLeadEvidence(
   organisation: string,
   serviceInterest: string,
