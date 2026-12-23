@@ -23,7 +23,7 @@ type Provider = {
   limitNote:string; endpoint?:string; needsAccount?:boolean;
 };
 const PROVIDERS:Provider[] = [
-  {id:"gemini",label:"Google Gemini API",kind:"gemini",envKey:"GEMINI_API_KEY",modelEnv:"VJCT_ROUTER_GEMINI_MODEL",model:"gemini-3.5-flash-lite",reset:"pacific_midnight",access:"recurring_free",limitNote:"Selected Flash/Flash-Lite models have a free tier. Per-model RPM/TPM/RPD are shown in AI Studio; daily quota resets at midnight Pacific."},
+  {id:"gemini",label:"Google Gemini API",kind:"gemini",envKey:"GEMINI_API_KEY",modelEnv:"VJCT_ROUTER_GEMINI_MODEL",model:"gemini-3.5-flash-lite",reset:"pacific_midnight",access:"recurring_free",limitNote:"Selected Flash/Flash-Lite models have a free tier. Per-model RPM/TPM/RPD are shown in AI Studio; daily quota resets at midnight Pacific. Free-tier content may be used to improve Google products; private VJCT data is blocked unless separately authorised.",consentEnv:"VJCT_ALLOW_GEMINI_FREE_DATA"},
   {id:"groq",label:"Groq Cloud",kind:"openai",envKey:"GROQ_API_KEY",modelEnv:"VJCT_ROUTER_GROQ_MODEL",model:"openai/gpt-oss-20b",endpoint:"https://api.groq.com/openai/v1/chat/completions",reset:"rolling_24h",access:"recurring_free",limitNote:"Free plan is model-specific; check the Groq Limits page. Requests/minute and tokens/minute can exhaust before daily totals."},
   {id:"cloudflare",label:"Cloudflare Workers AI",kind:"openai",envKey:"CLOUDFLARE_API_TOKEN",modelEnv:"VJCT_ROUTER_CLOUDFLARE_MODEL",model:"@cf/meta/llama-3.1-8b-instruct",endpoint:"cloudflare",reset:"utc_midnight",access:"recurring_free",limitNote:"Workers Free includes 10,000 Neurons/day; resets at 00:00 UTC. Model eligibility and neuron consumption vary." ,needsAccount:true},
   {id:"openrouter",label:"OpenRouter Free Models",kind:"openai",envKey:"OPENROUTER_API_KEY",modelEnv:"VJCT_ROUTER_OPENROUTER_MODEL",model:"openrouter/free",endpoint:"https://openrouter.ai/api/v1/chat/completions",reset:"utc_midnight",access:"limited_free",limitNote:"Free-model pool changes. Current free-model daily request cap and RPM are returned by the key endpoint; new/free accounts commonly have 50 requests/day and 20 RPM."},
@@ -69,8 +69,10 @@ async function requireAdmin(req:Request){
 }
 async function dbRequest(ctx:{url:string;serviceKey:string},path:string,method="GET",body?:unknown,prefer?:string){
   if(!ctx.serviceKey)throw new Error("Private usage database is not configured.");
+  const serviceHeaders:Record<string,string>={apikey:ctx.serviceKey,"Content-Type":"application/json",...(prefer?{Prefer:prefer}:{})};
+  if(!ctx.serviceKey.startsWith("sb_secret_"))serviceHeaders.Authorization="Bearer "+ctx.serviceKey;
   const response=await fetch(ctx.url+"/rest/v1/"+path,{
-    method,headers:{apikey:ctx.serviceKey,Authorization:"Bearer "+ctx.serviceKey,"Content-Type":"application/json",...(prefer?{Prefer:prefer}:{})},
+    method,headers:serviceHeaders,
     ...(body===undefined?{}:{body:JSON.stringify(body)}),signal:AbortSignal.timeout(7000)
   });
   const text=await response.text();
@@ -97,9 +99,10 @@ function resetAt(policy:Provider["reset"],now=new Date()){
   if(policy==="short")return new Date(now.getTime()+60*60*1000).toISOString();
   return null;
 }
+function hasProviderKey(p:Provider){return Boolean(Deno.env.get(p.envKey)) && (!p.needsAccount||Boolean(Deno.env.get("CLOUDFLARE_ACCOUNT_ID")));}
 function isConfigured(p:Provider){
-  if(!Deno.env.get(p.envKey))return false;
-  if(p.needsAccount&&!Deno.env.get("CLOUDFLARE_ACCOUNT_ID"))return false;
+  if(!hasProviderKey(p))return false;
+  if(p.consentEnv&&Deno.env.get(p.consentEnv)!=="true")return false;
   return true;
 }
 function getModel(p:Provider){return Deno.env.get(p.modelEnv)||p.model;}
@@ -240,7 +243,7 @@ async function statusPayload(ctx:any){
       const h=health.find(x=>x.provider_id===p.id)||null;
       const configured=isConfigured(p);
       const cooldown=h?.cooldown_until&&new Date(h.cooldown_until).getTime()>now?h.cooldown_until:null;
-      return {id:p.id,label:p.label,model:getModel(p),configured,access:p.access,limit_note:p.limitNote,reset_policy:p.reset,
+      return {id:p.id,label:p.label,model:getModel(p),configured,key_present:hasProviderKey(p),env_key:p.envKey,consent_required:Boolean(p.consentEnv&&Deno.env.get(p.consentEnv)!=="true"&&hasProviderKey(p)),access:p.access,limit_note:p.limitNote,reset_policy:p.reset,
         state:!configured?"not_configured":(cooldown?"cooling_down":(h?.state||"ready")),
         cooldown_until:cooldown,last_status:h?.last_status||null,last_error:h?.last_error||null,last_success_at:h?.last_success_at||null,
         usage:windows.filter(x=>x.provider_id===p.id).slice(0,3)};
@@ -308,10 +311,6 @@ Deno.serve(async(req:Request)=>{
     const cooldown=health?.cooldown_until?new Date(health.cooldown_until).getTime():0;
     if(cooldown>Date.now()){
       exhausted.push(p.label+" cooling down until "+new Date(cooldown).toISOString());
-      continue;
-    }
-    if(["credits_exhausted","invalid_key","configuration_error"].includes(String(health?.state||""))){
-      exhausted.push(p.label+" — "+health.state);
       continue;
     }
     try{
