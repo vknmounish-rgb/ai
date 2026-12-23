@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="strict-origin-when-cross-origin">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; frame-src 'none'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data:; connect-src 'self' https://xjgdybwdjpnfqehsrofq.supabase.co wss://xjgdybwdjpnfqehsrofq.supabase.co; form-action 'self'; upgrade-insecure-requests">
+<title>Email Approvals | VJ CloudTech</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{font-family:Inter,Arial,sans-serif;color:#18324b;background:#f4f8fc;font-synthesis:none}*{box-sizing:border-box}body{margin:0}.top{background:linear-gradient(115deg,#0c3765,#126bb0);color:#fff;padding:24px max(22px,calc((100% - 1120px)/2));display:flex;align-items:center;justify-content:space-between;gap:16px}.brand{font-weight:800;letter-spacing:.08em}.top small{display:block;opacity:.8;font-size:11px;letter-spacing:.14em;margin-top:5px}.top a{color:#fff;text-decoration:none}.wrap{max-width:1120px;margin:30px auto;padding:0 20px}.intro{margin-bottom:22px}.intro h1{margin:0 0 8px;font-size:clamp(25px,4vw,36px)}.intro p{color:#64778a;margin:0;line-height:1.6}.layout{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(280px,.75fr);gap:18px}.panel{background:#fff;border:1px solid #e1eaf2;border-radius:15px;padding:22px;box-shadow:0 10px 35px #18324b0a;margin-bottom:18px}.panel h2{font-size:18px;margin:0 0 7px}.muted{color:#6c7e90;font-size:13px;line-height:1.55}.field{display:grid;gap:7px;margin:15px 0}.field label{font-size:12px;font-weight:700;color:#415a70}.field input,.field textarea{width:100%;border:1px solid #d5e1eb;border-radius:9px;padding:12px 13px;font:inherit;font-size:14px;color:#17324b;background:#fbfdff}.field textarea{min-height:180px;resize:vertical;line-height:1.55}.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:16px}.btn{border:0;border-radius:9px;padding:11px 16px;font:600 13px Inter;cursor:pointer;background:#1767b1;color:#fff}.btn.secondary{background:#edf4fa;color:#28516f;border:1px solid #d7e4ef}.btn.danger{background:#9b3940}.btn.edit{background:#087f91}.btn:disabled{opacity:.5;cursor:wait}.notice{padding:12px 14px;border-radius:9px;background:#eef6fc;color:#28516f;font-size:13px;line-height:1.5;margin:14px 0}.notice.error{background:#fff0ef;color:#9b3030}.notice.ok{background:#eaf7f0;color:#216544}.item{border:1px solid #e4ebf1;border-radius:11px;padding:14px;margin-top:11px}.item strong{display:block;font-size:14px}.item small{display:block;color:#6d7f90;margin-top:5px}.item p{font-size:13px;color:#51677b;white-space:pre-wrap;overflow-wrap:anywhere}.pill{display:inline-block;background:#edf4fa;border-radius:30px;padding:4px 8px;font-size:10px;font-weight:700;color:#45647f;margin-top:7px}.mail-preview{background:#f5f8fb;border:1px solid #e5edf4;border-radius:10px;padding:16px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6;font-size:13px;max-height:300px;overflow:auto}.hidden{display:none!important}.footer{text-align:center;color:#8191a0;font-size:11px;padding:20px}.login{max-width:520px;margin:60px auto;text-align:center}.row{display:flex;justify-content:space-between;align-items:center;gap:10px}.row h2{margin:0}@media(max-width:760px){.layout{grid-template-columns:1fr}.top{padding:20px}.wrap{margin:20px auto;padding:0 14px}.panel{padding:17px}}
+</style>
+</head>
+<body>
+<header class="top"><div class="brand">VJ CLOUDTECH<small>SECURE DIRECTOR WORKSPACE</small></div><a href="command-centre.html">← Command Centre</a></header>
+<main class="wrap">
+<section id="gate" class="panel login"><h1>Checking secure access…</h1><p class="muted">This page is restricted to the VJCT Director account with OneAuth verification.</p></section>
+<div id="app" class="hidden">
+ <div class="intro"><h1>Email approvals</h1><p>Prepare business and tender emails, review the exact version, and approve before anything is sent externally.</p></div>
+ <div id="message" class="notice hidden" role="status"></div>
+ <section id="selected" class="panel hidden"></section>
+ <div class="layout">
+  <section class="panel">
+   <div class="row"><h2 id="formTitle">Prepare an email for approval</h2><button class="btn secondary" id="reconnectZoho" type="button">Reconnect Zoho Mail</button></div>
+   <p class="muted">All outgoing mail is sent from vjcloudtech@vjct.co.uk through the authorised Zoho mailbox. Submitting creates a pending request and sends an approval notification to the same address. It does not send the tender email.</p>
+   <form id="draftForm">
+    <div class="field"><label for="to">Recipient email</label><input id="to" type="email" maxlength="254" required placeholder="buyer@example.co.uk"></div>
+    <div class="field"><label for="subject">Subject</label><input id="subject" maxlength="300" required placeholder="Tender clarification – [reference]"></div>
+    <div class="field"><label for="body">Email message</label><textarea id="body" maxlength="50000" required placeholder="Write the complete email here…"></textarea></div>
+    <div class="actions"><button class="btn" id="submitDraft" type="submit">Submit for approval</button><button class="btn secondary hidden" id="cancelEdit" type="button">Cancel edit</button></div>
+   </form>
+  </section>
+  <aside class="panel">
+   <div class="row"><h2>Approval queue</h2><button class="btn secondary" id="refresh" type="button">Refresh</button></div>
+   <p class="muted">Pending, sent, denied and replaced outgoing email requests.</p>
+   <div id="list"><p class="muted">Loading approval requests…</p></div>
+  </aside>
+ </div>
+ <section class="panel"><h2>Approval audit trail</h2><p class="muted">Recorded actions, timestamps and the reviewed email version hash.</p><div id="audit"><p class="muted">Select an email request to view its audit history.</p></div></section>
+</div>
+</main><footer class="footer">VJ CLOUDTECH LTD · External emails require Director approval</footer>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script>
+<script src="supabase-config.js"></script><script src="supabase-auth.js"></script>
+<script>
+(()=>{
+ const $=id=>document.getElementById(id), params=new URLSearchParams(location.search);
+ const client=()=>window.VJSecureAuth?.client;
+ let editingId=null, rows=[], selectedId=null, busy=false;
+ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const when=s=>s?new Date(s).toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/London'}):'—';
+ function notice(text,type=''){const el=$('message');el.textContent=text;el.className='notice'+(type?' '+type:'');el.classList.remove('hidden');}
+ function clearNotice(){$('message').classList.add('hidden');}
+ function emailOf(row){return row.payload?.email||{};}
+ function statusText(row){const decision=row.execution_result?.decision;if(row.status==='send_failed'||decision==='approved_but_not_sent')return 'Approved · send failed — verify the Zoho Sent folder before taking further action';if(row.status==='sent')return 'Sent';if(row.status==='superseded'||(row.status==='cancelled'&&decision==='edited'))return 'Replaced by a new draft';return row.status;}
+ function renderList(){
+  $('list').innerHTML=rows.length?rows.map(r=>'<article class="item"><strong>'+esc(r.title)+'</strong><small>'+esc(emailOf(r).to||'No recipient')+' · '+when(r.created_at)+'</small><span class="pill">'+esc(statusText(r))+'</span><div class="actions"><button class="btn secondary" data-open="'+esc(r.id)+'">View</button></div></article>').join(''):'<p class="muted">No outgoing email requests yet.</p>';
+ }
+ async function refresh(){
+  const {data,error}=await client().from('approval_requests').select('*').eq('action_type','outgoing_email').order('created_at',{ascending:false}).limit(100);
+  if(error)throw error;rows=data||[];renderList();
+ }
+ async function showAudit(id){
+  selectedId=id;
+  const {data,error}=await client().from('email_approval_audit').select('*').eq('approval_request_id',id).order('created_at',{ascending:false}).limit(50);
+  if(error){$('audit').innerHTML='<p class="muted">Audit details are not available.</p>';return;}
+  $('audit').innerHTML=(data||[]).length?(data||[]).map(a=>'<article class="item"><strong>'+esc(a.action.replaceAll('_',' '))+'</strong><small>'+when(a.created_at)+' · '+esc(a.actor_user_id||'System')+'</small><small>Version hash: '+esc(a.payload_sha256||'—')+'</small></article>').join(''):'<p class="muted">No audit events recorded.</p>';
+ }
+ function clearForm(){
+  editingId=null;$('draftForm').reset();$('formTitle').textContent='Prepare an email for approval';$('submitDraft').textContent='Submit for approval';$('cancelEdit').classList.add('hidden');
+ }
+ function fillForm(row){
+  const mail=emailOf(row);editingId=row.id;$('to').value=mail.to||'';$('subject').value=mail.subject||'';$('body').value=mail.body||'';
+  $('formTitle').textContent='Edit draft · new approval required';$('submitDraft').textContent='Resubmit for fresh approval';$('cancelEdit').classList.remove('hidden');
+  window.scrollTo({top:0,behavior:'smooth'});
+ }
+ function renderSelected(row,requestedAction){
+  selectedId=row.id;const mail=emailOf(row);const isPending=row.status==='pending';
+  $('selected').classList.remove('hidden');
+  $('selected').innerHTML='<div class="row"><h2>Review email</h2><span class="pill">'+esc(statusText(row))+'</span></div><p class="muted">Created '+when(row.created_at)+' · Expires '+when(row.expires_at)+'</p><p><b>From:</b> vjcloudtech@vjct.co.uk</p><p><b>To:</b> '+esc(mail.to)+'</p><p><b>Subject:</b> '+esc(mail.subject)+'</p><div class="mail-preview">'+esc(mail.body)+'</div><p class="muted">This approval applies only to the exact recipient, subject and body shown above.</p>'+(isPending?'<div class="actions"><button class="btn" data-decision="approve" data-id="'+esc(row.id)+'">Approve & send</button><button class="btn danger" data-decision="deny" data-id="'+esc(row.id)+'">Deny</button><button class="btn edit" data-edit="'+esc(row.id)+'">Edit draft</button></div>':'')+'';
+  if(requestedAction==='edit'&&isPending)fillForm(row);
+  if(requestedAction==='approve'&&isPending)notice('Review the full email above, then choose “Approve & send” to confirm. Opening the email link has not sent anything.');
+  if(requestedAction==='deny'&&isPending)notice('Review the full email above, then choose “Deny” to confirm. Opening the email link has not rejected anything.');
+  showAudit(row.id);
+ }
+ async function callApi(payload){
+  const {data,error}=await client().functions.invoke('email-approval',{body:payload});
+  if(error){let detail='';try{if(error.context?.clone){const j=await error.context.clone().json();detail=j.error||j.notification_error||'';}}catch{}throw new Error(detail||error.message||'Approval request failed.');}
+  if(data?.error)throw new Error(data.error);return data;
+ }
+ $('draftForm').addEventListener('submit',async e=>{
+  e.preventDefault();if(busy)return;busy=true;$('submitDraft').disabled=true;clearNotice();
+  const email={to:$('to').value.trim(),subject:$('subject').value.trim(),body:$('body').value.trim()};
+  try{
+   const result=editingId?await callApi({action:'edit',id:editingId,email}):await callApi({action:'create',email});
+   clearForm();await refresh();
+   if(result.notification_sent)notice('Saved as pending approval. A three-action notification was sent to vjcloudtech@vjct.co.uk.','ok');
+   else notice('Saved as pending approval, but the notification could not be sent. '+(result.notification_error||'Reconnect Zoho with the messages.CREATE permission.'),'error');
+   if(result.id){const row=rows.find(x=>x.id===result.id);if(row)renderSelected(row,'');}
+  }catch(err){notice(err.message||String(err),'error');}
+  finally{busy=false;$('submitDraft').disabled=false;}
+ });
+ $('cancelEdit').addEventListener('click',clearForm);
+ $('reconnectZoho').addEventListener('click',async()=>{try{const {data,error}=await client().functions.invoke('zoho-mail-oauth',{body:{action:'start'}});if(error)throw error;if(!data?.authorization_url)throw new Error(data?.error||'Zoho authorisation could not be started.');location.assign(data.authorization_url);}catch(e){notice(e.message||String(e),'error');}});
+ $('refresh').addEventListener('click',()=>refresh().catch(e=>notice(e.message,'error')));
+ $('list').addEventListener('click',e=>{
+  const btn=e.target.closest('[data-open]');if(!btn)return;
+  const row=rows.find(x=>x.id===btn.dataset.open);if(row)renderSelected(row,'');
+ });
+ $('selected').addEventListener('click',async e=>{
+  const edit=e.target.closest('[data-edit]');
+  if(edit){const row=rows.find(x=>x.id===edit.dataset.edit);if(row)fillForm(row);return;}
+  const action=e.target.closest('[data-decision]');if(!action||busy)return;
+  const row=rows.find(x=>x.id===action.dataset.id);if(!row)return;
+  const decision=action.dataset.decision;
+  const prompt=decision==='approve'?'Approve this exact email and send it to '+emailOf(row).to+'?':'Deny this email request? It will not be sent.';
+  if(!confirm(prompt))return;
+  busy=true;action.disabled=true;clearNotice();
+  try{
+   const result=await callApi({action:decision,id:row.id});
+   notice(decision==='approve'?'Email approved and sent through Zoho Mail.': 'Email request denied.','ok');
+   await refresh();const updated=rows.find(x=>x.id===row.id);if(updated)renderSelected(updated,'');await showAudit(row.id);
+  }catch(err){notice(err.message||String(err),'error');}
+  finally{busy=false;}
+ });
+ async function start(){
+  if(!client())throw new Error('Secure sign-in is unavailable. Open the page again from Command Centre.');
+  const {data:{session}}=await client().auth.getSession();
+  if(!session){location.replace('login.html?next='+encodeURIComponent(location.pathname+location.search));return;}
+  const {data:{user},error}=await client().auth.getUser();
+  if(error||!user||String(user.email||'').toLowerCase()!=='vjcloudtech@vjct.co.uk')throw new Error('This page is reserved for the VJCT Director account.');
+  const aal=await window.VJSecureAuth.getAal();
+  if(aal.currentLevel!=='aal2')throw new Error('Complete OneAuth verification, then reopen this page.');
+  $('gate').classList.add('hidden');$('app').classList.remove('hidden');
+  await refresh();
+  const id=params.get('id'), action=params.get('action');
+  if(params.get('draft')==='1'){
+   const tender=params.get('tender')||'the tender opportunity';
+   const buyer=params.get('buyer')||'Procurement Team';
+   const source=params.get('url')||'';
+   const deadline=params.get('deadline')?new Date(params.get('deadline')).toLocaleDateString('en-GB',{timeZone:'Europe/London'}):'Not recorded';
+   $('to').value='';
+   $('subject').value='Tender enquiry – '+tender;
+   $('body').value='Dear '+buyer+' Team,\\n\\nWe are reviewing the tender opportunity “'+tender+'” and would appreciate your guidance on the following point(s):\\n\\n[Add your specific clarification question or message here.]\\n\\nTender notice: '+source+'\\nSubmission deadline: '+deadline+'\\n\\nThank you for your time. We look forward to hearing from you.\\n\\nKind regards,\\nVJ CloudTech';
+   notice('A tender email draft has been prepared. Add the buyer’s email address and complete the message, then submit it for Director approval. It will not be sent automatically.','ok');
+  }
+  if(id){const row=rows.find(x=>x.id===id);if(row)renderSelected(row,action||'');else notice('The linked approval request was not found or is no longer available.','error');}
+ }
+ start().catch(e=>{$('gate').innerHTML='<h1>Access unavailable</h1><p class="muted">'+esc(e.message||String(e))+'</p><a href="login.html">Sign in</a> · <a href="command-centre.html">Command Centre</a>';});
+})();
+</script>
+</body></html>
