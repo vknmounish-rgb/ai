@@ -62,6 +62,54 @@ async function rest(url: string, key: string, token: string, path: string, metho
   return text ? JSON.parse(text) : null;
 }
 
+
+async function recordAiProviderUsage(
+  url:string,key:string,token:string,provider:string,inputTokens:number,outputTokens:number,
+  status:number,error:string|null,state:string,cooldownUntil:string|null
+) {
+  const now = Date.now();
+  const minuteStart = new Date(Math.floor(now/60000)*60000);
+  const dayStart = new Date(Date.UTC(new Date(now).getUTCFullYear(),new Date(now).getUTCMonth(),new Date(now).getUTCDate()));
+  for (const window of [
+    {kind:"minute",start:minuteStart,end:new Date(minuteStart.getTime()+60000)},
+    {kind:"day",start:dayStart,end:new Date(dayStart.getTime()+86400000)},
+  ]) {
+    try {
+      await rest(url,key,token,"rpc/record_ai_provider_usage","POST",{
+        p_provider_id:provider.toLowerCase(),
+        p_window_kind:window.kind,
+        p_window_started_at:window.start.toISOString(),
+        p_window_ends_at:window.end.toISOString(),
+        p_input_tokens:Math.max(0,Math.round(inputTokens||0)),
+        p_output_tokens:Math.max(0,Math.round(outputTokens||0)),
+        p_status:status,
+        p_error:error,
+        p_state:state,
+        p_cooldown_until:cooldownUntil,
+      });
+    } catch (err) { console.warn("AI usage telemetry failed:",err instanceof Error?err.message:String(err)); }
+  }
+}
+
+async function canUseGroqBudget(url:string,key:string,token:string,prompt:string,useBrowserSearch:boolean):Promise<boolean> {
+  const now = Date.now();
+  const minuteStart = new Date(Math.floor(now/60000)*60000).toISOString();
+  const dayStart = new Date(Date.UTC(new Date(now).getUTCFullYear(),new Date(now).getUTCMonth(),new Date(now).getUTCDate())).toISOString();
+  try {
+    const [minuteRows,dayRows] = await Promise.all([
+      rest(url,key,token,"ai_provider_usage_windows?provider_id=eq.groq&window_kind=eq.minute&window_started_at=eq."+encodeURIComponent(minuteStart)+"&select=requests_used,input_tokens,output_tokens"),
+      rest(url,key,token,"ai_provider_usage_windows?provider_id=eq.groq&window_kind=eq.day&window_started_at=eq."+encodeURIComponent(dayStart)+"&select=requests_used,input_tokens,output_tokens"),
+    ]);
+    const minute = Array.isArray(minuteRows)?minuteRows[0]||{}:{};
+    const day = Array.isArray(dayRows)?dayRows[0]||{}:{};
+    const estimatedInput = Math.ceil(prompt.length/4);
+    const reserve = estimatedInput + (useBrowserSearch?2500:1800);
+    const minuteUsed = Number(minute.input_tokens||0)+Number(minute.output_tokens||0);
+    const dayUsed = Number(day.input_tokens||0)+Number(day.output_tokens||0);
+    return Number(minute.requests_used||0)<8 && minuteUsed+reserve<7600 && dayUsed+reserve<185000;
+  } catch { return true; }
+}
+
 async function readProviderError(response: Response, provider: string): Promise<never> {
   const raw = await response.text();
   let detail = raw.slice(0, 500);
@@ -297,7 +345,7 @@ async function runGeminiResearch(prompt: string): Promise<{text:string;citations
   for (const item of collectUrls(text, "Gemini")) {
     if (!citations.some(existing => existing.url === item.url)) citations.push(item);
   }
-  return { text, citations, model: String(result.model || model) };
+  return { text, citations, model: String(result.model || model), usage:{input_tokens:Number(result.usageMetadata?.promptTokenCount||0),output_tokens:Number(result.usageMetadata?.candidatesTokenCount||0)} };
 }
 
 async function runGroqResearch(prompt: string, useBrowserSearch = true): Promise<{text:string;citations:Array<{url:string;title:string}>;model:string}> {
@@ -345,7 +393,7 @@ async function runGroqResearch(prompt: string, useBrowserSearch = true): Promise
   for (const item of collectUrls(text, "Groq")) {
     if (!citations.some(existing => existing.url === item.url)) citations.push(item);
   }
-  return { text, citations, model: String(result.model || model) };
+  return { text, citations, model: String(result.model || model), usage:{input_tokens:Number(result.usage?.prompt_tokens||0),output_tokens:Number(result.usage?.completion_tokens||0)} };
 }
 
 async function runOpenAIResearch(prompt: string, domains?: string[]): Promise<{text:string;citations:Array<{url:string;title:string}>;model:string}> {
@@ -373,7 +421,7 @@ async function runOpenAIResearch(prompt: string, domains?: string[]): Promise<{t
   const text = output.flatMap((item: any) => item.type === "message" ? (item.content || []).filter((c: any) => c.type === "output_text").map((c: any) => c.text || "") : []).join("\n").trim();
   if (!text) throw new Error("OpenAI returned no completed research text.");
   const citations = output.flatMap((item: any) => item.type === "message" ? (item.content || []).flatMap((c: any) => c.annotations || []).filter((a: any) => a.type === "url_citation").map((a: any) => ({ url: a.url, title: a.title })) : []);
-  return { text, citations, model: String(result.model || model) };
+  return { text, citations, model: String(result.model || model), usage:{input_tokens:Number(result.usage?.input_tokens||0),output_tokens:Number(result.usage?.output_tokens||0)} };
 }
 
 async function runGroqEmailDrafts(records: Array<Record<string,unknown>>): Promise<Array<Record<string,unknown>>> {
@@ -585,13 +633,25 @@ Deno.serve(async (req: Request) => {
     if (Deno.env.get("GEMINI_API_KEY") && agentId !== "VJCT-AGENT-008") providers.push({ name: "Gemini", run: () => runGeminiResearch(prompt) });
     if (!providers.length) throw new Error("No AI provider keys are configured. Add GEMINI_API_KEY, GROQ_API_KEY and/or OPENAI_API_KEY.");
     for (const provider of providers) {
+      const usesSearch = agentId !== "VJCT-AGENT-008";
+      if (provider.name === "Groq" && !(await canUseGroqBudget(url,restKey,restToken,prompt,usesSearch))) {
+        const reason = "Groq skipped by local quota guard; estimated request would exceed the safe free-tier token budget.";
+        providerErrors.push(provider.name + ": " + reason);
+        await recordAiProviderUsage(url,restKey,restToken,"groq",0,0,429,reason,"cooling_down",new Date(Date.now()+60000).toISOString());
+        continue;
+      }
       try {
         research = await provider.run();
         selectedProvider = provider.name;
+        const usage = (research as any).usage || {};
+        await recordAiProviderUsage(url,restKey,restToken,provider.name,Number(usage.input_tokens||0),Number(usage.output_tokens||0),200,null,"healthy",null);
         break;
       } catch (providerError) {
         const reason = providerError instanceof Error ? providerError.message : "Unknown provider error";
         providerErrors.push(provider.name + ": " + reason.slice(0, 350));
+        const status = Number(reason.match(/HTTP (\\d{3})/i)?.[1] || 500);
+        const state = status === 429 ? "cooling_down" : status === 401 || status === 403 ? "invalid_key" : status === 402 ? "credits_exhausted" : "unavailable";
+        await recordAiProviderUsage(url,restKey,restToken,provider.name,0,0,status,reason,state,status===429?new Date(Date.now()+60000).toISOString():null);
       }
     }
     if (!research) {
