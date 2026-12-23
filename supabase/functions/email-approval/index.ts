@@ -9,7 +9,7 @@ const ADMIN = "vjcloudtech@vjct.co.uk";
 const ORIGIN = "https://vjct.co.uk";
 const CORS = {
   "Access-Control-Allow-Origin": ORIGIN,
-  "Access-Control-Allow-Headers": "authorization, apikey, x-client-info, content-type",
+  "Access-Control-Allow-Headers": "authorization, apikey, x-client-info, content-type, x-vjct-cron-secret",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Vary": "Origin",
 };
@@ -38,6 +38,16 @@ async function verifyAdmin(token: string) {
   if (!response.ok) return null;
   const user = await response.json();
   return String(user.email || "").toLowerCase() === ADMIN ? user : null;
+}
+async function verifySchedulerSecret(candidate: string): Promise<boolean> {
+  if (!candidate || !SERVICE_KEY) return false;
+  const response = await fetch(PROJECT_URL + "/rest/v1/rpc/validate_vjct_scheduler_secret", {
+    method: "POST",
+    headers: { apikey: SERVICE_KEY, Authorization: "Bearer " + SERVICE_KEY, "Content-Type": "application/json" },
+    body: JSON.stringify({ p_candidate: candidate }),
+  });
+  if (!response.ok) return false;
+  return await response.json() === true;
 }
 async function db(path: string, method = "GET", body?: unknown, prefer = "return=representation") {
   const response = await fetch(PROJECT_URL + "/rest/v1/" + path, {
@@ -113,8 +123,7 @@ async function notifyDirector(id: string, email: Record<string, string>) {
     '<p>Choose an action. Each link opens the secure VJCT approval page; opening a link does not itself approve or send anything.</p>' +
     link("approve", "Review & Approve", "#1767b1") +
     link("deny", "Review & Deny", "#6b7280") +
-    link("edit", "Edit Draft", "#0c8795") +
-    '<p style="font-size:12px;color:#667">Approval applies only to this exact recipient, subject and message version. Any edit requires a fresh approval.</p></div>';
+    '<p style="font-size:12px;color:#667">Approval applies only to this exact recipient, subject and message version. Only the Director can approve or deny this request.</p></div>';
   return await sendZoho(ADMIN, subject, html, "html");
 }
 function validateEmail(value: unknown) {
@@ -130,7 +139,7 @@ function validateDraft(input: Record<string, unknown>) {
   if (!body || body.length > 50000) throw new Error("Email body is required and must be under 50,000 characters.");
   return { to, subject, body };
 }
-async function createRequest(draft: {to:string;subject:string;body:string}, actor: string, agent: string | null = null) {
+async function createRequest(draft: {to:string;subject:string;body:string}, actor: string | null, agent: string | null = null) {
   const canonical = JSON.stringify({ to: draft.to, subject: draft.subject, body: draft.body });
   const hash = await sha256(canonical);
   const rows = await db("approval_requests", "POST", [{
@@ -153,36 +162,24 @@ Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json({ error: "Method not allowed." }, 405);
   if (!PROJECT_URL || !SERVICE_KEY || !ANON_KEY) return json({ error: "Secure approval service is not configured." }, 503);
+  const schedulerSecret = req.headers.get("x-vjct-cron-secret") || "";
+  let internalCreate = false;
+  if (schedulerSecret) { try { internalCreate = await verifySchedulerSecret(schedulerSecret); } catch { internalCreate = false; } }
   const token = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
   const user = token ? await verifyAdmin(token) : null;
-  if (!user) return json({ error: "VJCT Director sign-in with OneAuth (AAL2) is required." }, 401);
+  if (!user && !internalCreate) return json({ error: "VJCT Director sign-in with OneAuth (AAL2) is required, or use the trusted internal request route." }, 401);
   let input: Record<string, unknown>;
   try { input = await req.json(); } catch { return json({ error: "Invalid request body." }, 400); }
-  const actor = String(user.id);
+  if (internalCreate && input.action !== "create") return json({ error: "The internal request route can only create pending approvals." }, 403);
+  const actor = user ? String(user.id) : null;
   try {
     if (input.action === "create") {
       const draft = validateDraft(input.email as Record<string, unknown> || {});
-      const row = await createRequest(draft, actor);
-      try {
-        await notifyDirector(row.id, draft);
-        await audit(row.id, "notification_sent", actor, row.payload?.payload_sha256 || null);
-        return json({ success: true, id: row.id, status: "pending", notification_sent: true });
-      } catch (error) {
-        return json({ success: true, id: row.id, status: "pending", notification_sent: false, notification_error: error instanceof Error ? error.message : "Notification could not be sent. Reconnect Zoho with messages.CREATE permission." }, 200);
-      }
+      const row = await createRequest(draft, actor, internalCreate ? "VJCT-ASSISTANT" : null);
+      await notifyDirector(row.id);
+      await audit(row.id, "created", actor, row.payload_sha256, { recipient: draft.to });
+      return json({ ok: true, id: row.id, status: row.status });
     }
-    const id = String(input.id || "");
-    if (!/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(id)) return json({ error: "Invalid approval request." }, 400);
-    const found = await db("approval_requests?id=eq." + encodeURIComponent(id) + "&action_type=eq.outgoing_email&select=*");
-    const row = Array.isArray(found) ? found[0] : null;
-    if (!row) return json({ error: "Approval request not found." }, 404);
-    if (row.status !== "pending") return json({ error: "This email is no longer pending approval." }, 409);
-    if (row.expires_at && new Date(row.expires_at).getTime() < Date.now()) return json({ error: "This approval request has expired. Create a new draft." }, 410);
-    const original = row.payload?.email || {};
-    const originalHash = String(row.payload?.payload_sha256 || "");
-    const actualHash = await sha256(JSON.stringify({ to: original.to, subject: original.subject, body: original.body }));
-    if (!originalHash || originalHash !== actualHash) return json({ error: "The saved email has changed. A fresh approval is required." }, 409);
-
     if (input.action === "deny") {
       const updated = await db("approval_requests?id=eq." + encodeURIComponent(id) + "&status=eq.pending", "PATCH", {
         status: "rejected", reviewed_by: actor, reviewed_at: new Date().toISOString(), updated_at: new Date().toISOString(),
@@ -191,23 +188,6 @@ Deno.serve(async (req: Request) => {
       if (!Array.isArray(updated) || !updated.length) return json({ error: "This request was already actioned." }, 409);
       await audit(id, "denied", actor, actualHash);
       return json({ success: true, status: "rejected" });
-    }
-    if (input.action === "edit") {
-      const draft = validateDraft(input.email as Record<string, unknown> || {});
-      const old = await db("approval_requests?id=eq." + encodeURIComponent(id) + "&status=eq.pending", "PATCH", {
-        status: "superseded", reviewed_by: actor, reviewed_at: new Date().toISOString(), updated_at: new Date().toISOString(),
-        execution_result: { decision: "edited", superseded_by_new_version: true, payload_sha256: actualHash },
-      });
-      if (!Array.isArray(old) || !old.length) return json({ error: "This request was already actioned." }, 409);
-      await audit(id, "edited", actor, actualHash, { replacement_subject: draft.subject });
-      const replacement = await createRequest(draft, actor);
-      try {
-        await notifyDirector(replacement.id, draft);
-        await audit(replacement.id, "notification_sent", actor, replacement.payload?.payload_sha256 || null);
-        return json({ success: true, id: replacement.id, status: "pending", notification_sent: true });
-      } catch (error) {
-        return json({ success: true, id: replacement.id, status: "pending", notification_sent: false, notification_error: error instanceof Error ? error.message : "Notification could not be sent." });
-      }
     }
     if (input.action === "approve") {
       const claimed = await db("approval_requests?id=eq." + encodeURIComponent(id) + "&status=eq.pending", "PATCH", {
