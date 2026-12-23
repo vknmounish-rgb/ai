@@ -476,7 +476,7 @@ async function runCloudflareResearch(prompt: string): Promise<{text:string;citat
     body:JSON.stringify({
       model:"@cf/openai/gpt-oss-20b",
       messages:[{role:"user",content:prompt}],
-      max_tokens:1800,
+      max_tokens:1400,
       temperature:0.3,
       stream:false,
     }),
@@ -732,12 +732,12 @@ Deno.serve(async (req: Request) => {
     let research: {text:string;citations:Array<{url:string;title:string}>;model:string} | null = null;
     let selectedProvider = "";
     const providers: Array<{name:string;run:()=>Promise<{text:string;citations:Array<{url:string;title:string}>;model:string}>}> = [];
-    // Provider routing: OpenAI if configured, then Cloudflare Workers AI, then Groq, then Gemini.
-    if (Deno.env.get("OPENAI_API_KEY")) providers.push({ name: "OpenAI", run: () => runOpenAIResearch(prompt, agent.domains) });
+    // Free-first routing: Cloudflare, Groq, Gemini. Paid OpenAI is disabled unless explicitly allowed.
     if (Deno.env.get("CLOUDFLARE_ACCOUNT_ID") && Deno.env.get("CLOUDFLARE_API_TOKEN")) providers.push({ name: "Cloudflare Workers AI", run: () => runCloudflareResearch(prompt) });
     if (Deno.env.get("GROQ_API_KEY")) providers.push({ name: "Groq", run: () => runGroqResearch(prompt, agentId !== "VJCT-AGENT-008" && agentId !== "VJCT-AGENT-001" && tavilySearchContext.length === 0) });
     if (Deno.env.get("GEMINI_API_KEY")) providers.push({ name: "Gemini", run: () => runGeminiResearch(prompt) });
-    if (!providers.length) throw new Error("No AI provider keys are configured. Add GROQ_API_KEY and/or CLOUDFLARE_ACCOUNT_ID plus CLOUDFLARE_API_TOKEN; TAVILY_API_KEY enables low-cost web search.");
+    if (Deno.env.get("ALLOW_PAID_OPENAI") === "true" && Deno.env.get("OPENAI_API_KEY")) providers.push({ name: "OpenAI", run: () => runOpenAIResearch(prompt, agent.domains) });
+    if (!providers.length) throw new Error("No AI provider keys are configured. Add Cloudflare Workers AI credentials or GROQ_API_KEY; TAVILY_API_KEY enables compact web search. Paid OpenAI is opt-in only.");
     for (const provider of providers) {
       const usesSearch = agentId !== "VJCT-AGENT-008" && agentId !== "VJCT-AGENT-001" && tavilySearchContext.length === 0;
       if (provider.name === "Groq" && !(await canUseGroqBudget(url,restKey,restToken,prompt,usesSearch))) {
