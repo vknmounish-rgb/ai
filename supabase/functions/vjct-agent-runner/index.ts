@@ -280,8 +280,15 @@ Deno.serve(async (req: Request) => {
   let coordinatorContext: Array<Record<string,unknown>> = [];
   if (agentId === "VJCT-AGENT-008") {
     try {
-      const mailboxRows = await rest(url, restKey, restToken, "email_records?provider=eq.zoho_mail&select=sender,subject,received_at,summary,priority,category&order=received_at.desc&limit=20");
-      if (Array.isArray(mailboxRows)) mailboxContext = mailboxRows;
+      const mailboxRows = await rest(url, restKey, restToken, "email_records?provider=eq.zoho_mail&select=sender,subject,received_at,summary,priority,category&order=received_at.desc&limit=10");
+      if (Array.isArray(mailboxRows)) mailboxContext = mailboxRows.map((row: Record<string,unknown>) => ({
+        sender: String(row.sender || "").slice(0,180),
+        subject: String(row.subject || "").slice(0,240),
+        received_at: row.received_at,
+        summary: String(row.summary || "").slice(0,450),
+        priority: row.priority,
+        category: row.category,
+      }));
     } catch (mailError) {
       console.warn("Zoho mailbox context could not be loaded:", mailError);
     }
