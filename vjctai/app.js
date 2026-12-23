@@ -40,7 +40,7 @@
       const card=document.createElement("div");card.className="vjctai-provider "+(p.state||"");
       const left=document.createElement("div");
       const title=document.createElement("strong");title.textContent=p.label;left.appendChild(title);
-      const detail=document.createElement("small");detail.textContent=p.model+" · "+(p.access==="recurring_free"?"Recurring free":p.access==="limited_free"?"Limited free":"Trial credit");left.appendChild(detail);
+      const detail=document.createElement("small");detail.textContent=p.model+" · "+(p.access==="recurring_free"?"Recurring free":p.access==="limited_free"?"Limited free":"Trial credit")+" · "+(p.limit_note||"Quota varies by account");left.appendChild(detail);
       const state=document.createElement("span");state.className="state";state.textContent=p.consent_required?"CONSENT REQUIRED":stateLabel(p.state,p.configured);
       const meta=document.createElement("div");meta.className="meta";
       const window=p.usage&&p.usage[0];
