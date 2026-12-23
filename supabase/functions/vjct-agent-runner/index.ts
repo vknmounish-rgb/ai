@@ -129,21 +129,32 @@ async function runGroqResearch(prompt: string): Promise<{text:string;citations:A
   const apiKey = Deno.env.get("GROQ_API_KEY") || "";
   if (!apiKey) throw new Error("GROQ_API_KEY is not configured.");
   const model = Deno.env.get("GROQ_AGENT_MODEL") || "openai/gpt-oss-120b";
-  const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-    method: "POST",
-    headers: { "Authorization": "Bearer " + apiKey, "Content-Type": "application/json" },
-    signal: AbortSignal.timeout(45000),
-    body: JSON.stringify({
-      model,
-      messages: [{ role: "user", content: prompt }],
-      tools: [{ type: "browser_search" }],
-      tool_choice: "required",
-      reasoning_effort: "low",
-      temperature: 1,
-      max_completion_tokens: 4096,
-      stream: false
-    })
-  });
+  let response: Response;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+      method: "POST",
+      headers: { "Authorization": "Bearer " + apiKey, "Content-Type": "application/json" },
+      signal: AbortSignal.timeout(45000),
+      body: JSON.stringify({
+        model,
+        messages: [{ role: "user", content: prompt }],
+        tools: [{ type: "browser_search" }],
+        tool_choice: "required",
+        reasoning_effort: "low",
+        temperature: 1,
+        // Keep the reservation below Groq's 8,000 TPM free-tier ceiling.
+        max_completion_tokens: 2500,
+        stream: false
+      })
+    });
+    if (response.status !== 429 || attempt === 2) break;
+    const errorText = await response.clone().text();
+    const retryHeader = Number(response.headers.get("retry-after") || 0);
+    const retryBody = Number(errorText.match(/try again in\\s+([0-9.]+)s/i)?.[1] || 0);
+    const waitSeconds = Math.min(60, Math.max(5, retryHeader || retryBody || 15));
+    console.warn("Groq rate limit reached; retrying after", waitSeconds, "seconds.");
+    await new Promise(resolve => setTimeout(resolve, waitSeconds * 1000));
+  }
   if (!response.ok) await readProviderError(response, "Groq");
   const result = await response.json();
   const message = result?.choices?.[0]?.message;
@@ -325,7 +336,7 @@ Deno.serve(async (req: Request) => {
       "Perform fresh web research now. Prioritise current, source-backed opportunities and changes. For each finding provide title, organisation/buyer, country, published/updated date if available, deadline if applicable, value if stated, fit to VJCT, eligibility gaps, risks and direct source URLs.",
       "Separate VERIFIED FACTS, ANALYST ASSESSMENT and UNVERIFIED / NEEDS CHECKING. Never invent deadlines, values, source references or eligibility. Say explicitly when you find no suitable current opportunities.",
       "For procurement, do not give a definitive BID recommendation without tender documents and evidence of VJCT eligibility; use NEEDS REVIEW when evidence is incomplete.",
-      agentId === "VJCT-AGENT-001" ? "TENDER OUTPUT REQUIREMENT: For every live, open, relevant tender, return its exact notice title, contracting authority/buyer, official notice source name, direct canonical notice URL (not a search-results page), notice reference, publication date, closing date/time exactly as published, stated value/currency, geography, eligibility evidence, fit and recommendation (bid/no_bid/needs_review). Only include tenders whose official notice page you actually opened and checked. Exclude closed, expired, cancelled and pipeline-only notices from live opportunities. If none qualify, return an empty opportunities array and say no verified open match was found. Never substitute the Find a Tender homepage for an individual notice link." : "",
+      agentId === "VJCT-AGENT-001" ? "TENDER OUTPUT REQUIREMENT: Target at least 6 and up to 10 distinct, verified, currently OPEN UK public procurement opportunities per run. Search broadly across Find a Tender, Contracts Finder, CCS frameworks, NHS procurement, Sell2Wales, Public Contracts Scotland, eTendersNI and relevant official buyer portals. If the first search yields fewer than 6, broaden service coverage across SAP/SuccessFactors/payroll, Microsoft/Azure/M365, AI, cloud, cybersecurity, software development, integration, IT support, data and digital transformation, then continue checking official notice pages. For each include exact title, buyer, official source name, direct canonical notice URL, notice reference, publication date, exact closing date/time, stated value/currency, geography, eligibility evidence, fit and recommendation (bid/no_bid/needs_review). Only include opportunities whose official notice page you actually opened and checked. The current date is the execution date: compare the published closing date and time with the current UTC time and exclude every closed, expired, cancelled, awarded or pipeline-only notice. Never describe an expired notice as open. Do not invent records to reach six: if fewer than six genuine open matches exist after broadening, return only the verified matches and explicitly explain the shortfall." : "",
       agentId === "VJCT-AGENT-006" ? "SALES OUTPUT REQUIREMENT: This is B2B target-account research, NOT procurement or tender scanning. Do not fill this report with award notices, contract notices, framework records or standalone job listings. Prioritise UK SMEs, local service providers, start-ups, hospitality businesses and suitable mid-market organisations. Look for a concrete, publicly evidenced trigger or need relevant to SAP/SuccessFactors/payroll, Microsoft 365/Azure/Power Platform, AI automation, cloud migration, integration, security or digital modernisation. Return up to 12 real organisations with organisation_name, website, concise service_interest, a cautious 0-100 qualification_score and at least one direct source in research_evidence with title, url and evidence. Explain why the evidence indicates a plausible VJCT opportunity and what should be verified before outreach. Do not invent budgets, named contacts, personal email addresses or customer relationships. If no credible prospects are found, return an empty leads array. These are research leads, not contacted prospects." : "",
       "At the very end append exactly one machine-readable block: <VJCT_STRUCTURED_DATA>{\"opportunities\":[{\"title\":string,\"buyer_or_customer\":string,\"description\":string,\"country\":string,\"source_name\":string,\"source_url\":string,\"source_external_id\":string,\"published_at\":ISO8601|null,\"deadline_at\":ISO8601|null,\"contract_value_min\":number|null,\"contract_value_max\":number|null,\"currency\":string|null,\"suitability_score\":number|null,\"recommendation\":\"bid\"|\"no_bid\"|\"needs_review\"}],\"leads\":[{\"organisation_name\":string,\"website\":string|null,\"service_interest\":string,\"qualification_score\":number,\"research_evidence\":[{\"title\":string,\"url\":string,\"evidence\":string}]}]}</VJCT_STRUCTURED_DATA>. For agent 001 populate opportunities only; for agent 006 populate leads only; for other agents return both arrays empty. Use [] when no verified record exists. Ensure valid JSON and no trailing commas.",
       "Output a concise management report with sections: Executive summary; Top findings (maximum 8); Risks and missing evidence; Recommended internal follow-ups; Sources. In Sources, write one bullet per source in this exact pattern: [Source title](https://full-source-url) — Evidence: one sentence stating what the source supports — How used: one sentence stating exactly how this source informed a finding or check. Never invent source details or claim a page was reviewed if it was not. This is research only: do not contact organisations, send messages, submit bids, publish content or make commitments.",
@@ -337,7 +348,8 @@ Deno.serve(async (req: Request) => {
         ? "SPECIALIST WORKSTREAM CONTEXT: Review the latest available report for each specialist supplied here: " + JSON.stringify(coordinatorContext) + ". Identify missing or stale workstreams, conflicts, urgent deadlines, duplicated opportunities, risks and internal follow-ups. Produce a concise management synthesis. Recommend assignments and owners, but do not claim to have run a specialist, changed a schedule, contacted anyone or completed an external action."
         : "",
       "Agent brief: " + agent.brief,
-      "Research date: " + new Date().toISOString(),
+      "Current execution date and time (UTC): " + new Date().toISOString(),
+      "Never rely on dates from cached snippets; open the primary source and verify its current status and deadline before saving a record.",
     ].filter(Boolean).join("\n\n");
     const providerErrors: string[] = [];
     let research: {text:string;citations:Array<{url:string;title:string}>;model:string} | null = null;
