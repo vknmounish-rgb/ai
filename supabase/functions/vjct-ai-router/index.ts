@@ -24,15 +24,15 @@ type Provider = {
 };
 const PROVIDERS:Provider[] = [
   {id:"gemini",label:"Google Gemini API",kind:"gemini",envKey:"GEMINI_API_KEY",modelEnv:"VJCT_ROUTER_GEMINI_MODEL",model:"gemini-3.5-flash-lite",reset:"pacific_midnight",access:"recurring_free",limitNote:"Selected Flash/Flash-Lite models have a free tier. Per-model RPM/TPM/RPD are shown in AI Studio; daily quota resets at midnight Pacific. Free-tier content may be used to improve Google products; private VJCT data is blocked unless separately authorised.",consentEnv:"VJCT_ALLOW_GEMINI_FREE_DATA"},
-  {id:"groq",label:"Groq Cloud",kind:"openai",envKey:"GROQ_API_KEY",modelEnv:"VJCT_ROUTER_GROQ_MODEL",model:"openai/gpt-oss-20b",endpoint:"https://api.groq.com/openai/v1/chat/completions",reset:"rolling_24h",access:"recurring_free",limitNote:"Free plan is model-specific; check the Groq Limits page. Requests/minute and tokens/minute can exhaust before daily totals."},
+  {id:"groq",label:"Groq Cloud",kind:"openai",envKey:"GROQ_API_KEY",modelEnv:"VJCT_ROUTER_GROQ_MODEL",model:"openai/gpt-oss-20b",endpoint:"https://api.groq.com/openai/v1/chat/completions",reset:"rolling_24h",access:"recurring_free",limitNote:"Published free-tier example for openai/gpt-oss-120b: 30 requests/minute, 8,000 tokens/minute, 1,000 requests/day and 200,000 tokens/day. Exact limits are model-specific."},
   {id:"cloudflare",label:"Cloudflare Workers AI",kind:"openai",envKey:"CLOUDFLARE_API_TOKEN",modelEnv:"VJCT_ROUTER_CLOUDFLARE_MODEL",model:"@cf/meta/llama-3.1-8b-instruct",endpoint:"cloudflare",reset:"utc_midnight",access:"recurring_free",limitNote:"Workers Free includes 10,000 Neurons/day; resets at 00:00 UTC. Model eligibility and neuron consumption vary." ,needsAccount:true},
-  {id:"openrouter",label:"OpenRouter Free Models",kind:"openai",envKey:"OPENROUTER_API_KEY",modelEnv:"VJCT_ROUTER_OPENROUTER_MODEL",model:"openrouter/free",endpoint:"https://openrouter.ai/api/v1/chat/completions",reset:"utc_midnight",access:"limited_free",limitNote:"Free-model pool changes. Current free-model daily request cap and RPM are returned by the key endpoint; new/free accounts commonly have 50 requests/day and 20 RPM."},
-  {id:"sambanova",label:"SambaNova Cloud",kind:"openai",envKey:"SAMBANOVA_API_KEY",modelEnv:"VJCT_ROUTER_SAMBANOVA_MODEL",model:"Meta-Llama-3.3-70B-Instruct",endpoint:"https://api.sambanova.ai/v1/chat/completions",reset:"rolling_24h",access:"limited_free",limitNote:"Free tier is restricted and model-specific; published free-tier figures include 20 requests/day and 20 RPM. Verify current console limits."},
+  {id:"openrouter",label:"OpenRouter Free Models",kind:"openai",envKey:"OPENROUTER_API_KEY",modelEnv:"VJCT_ROUTER_OPENROUTER_MODEL",model:"openrouter/free",endpoint:"https://openrouter.ai/api/v1/chat/completions",reset:"utc_midnight",access:"limited_free",limitNote:"Free models: 20 requests/minute and 50 requests/day on accounts below the paid-credit threshold. The free-model counter is checked from the API key endpoint; UTC daily reset."},
+  {id:"sambanova",label:"SambaNova Cloud",kind:"openai",envKey:"SAMBANOVA_API_KEY",modelEnv:"VJCT_ROUTER_SAMBANOVA_MODEL",model:"Meta-Llama-3.3-70B-Instruct",endpoint:"https://api.sambanova.ai/v1/chat/completions",reset:"rolling_24h",access:"limited_free",limitNote:"Published free-tier example: 20 requests/minute, 20 requests/day and 200,000 tokens/day per listed model. Free tier applies while no payment method is linked."},
   {id:"cohere",label:"Cohere Trial API",kind:"openai",envKey:"COHERE_API_KEY",modelEnv:"VJCT_ROUTER_COHERE_MODEL",model:"command-r7b-12-2024",endpoint:"https://api.cohere.com/compatibility/v1/chat/completions",reset:"month_utc",access:"limited_free",limitNote:"Trial keys: 1,000 API calls/month and 20 chat requests/minute per model. Evaluation/production keys have different conditions."},
-  {id:"nvidia",label:"NVIDIA NIM API Catalog",kind:"openai",envKey:"NVIDIA_API_KEY",modelEnv:"VJCT_ROUTER_NVIDIA_MODEL",model:"meta/llama-3.3-70b-instruct",endpoint:"https://integrate.api.nvidia.com/v1/chat/completions",reset:"short",access:"limited_free",limitNote:"Free inference is offered for selected catalog models; quotas vary by model/account. Read the NVIDIA console and Retry-After headers."},
-  {id:"cerebras",label:"Cerebras Inference",kind:"openai",envKey:"CEREBRAS_API_KEY",modelEnv:"VJCT_ROUTER_CEREBRAS_MODEL",model:"gpt-oss-120b",endpoint:"https://api.cerebras.ai/v1/chat/completions",reset:"trial",access:"trial_credit",limitNote:"Not an always-free tier: new-account $5 trial requires a verified payment method and expires after 30 days. Disabled until you deliberately add this key."},
-  {id:"siliconflow",label:"SiliconFlow",kind:"openai",envKey:"SILICONFLOW_API_KEY",modelEnv:"VJCT_ROUTER_SILICONFLOW_MODEL",model:"Qwen/Qwen3-8B",endpoint:"https://api.siliconflow.com/v1/chat/completions",reset:"trial",access:"trial_credit",limitNote:"Promotional signup credits may be available; amount and eligibility vary by account. No renewable free daily token allowance is assumed."},
-  {id:"hyperbolic",label:"Hyperbolic",kind:"openai",envKey:"HYPERBOLIC_API_KEY",modelEnv:"VJCT_ROUTER_HYPERBOLIC_MODEL",model:"meta-llama/Llama-3.3-70B-Instruct",endpoint:"https://api.hyperbolic.xyz/v1/chat/completions",reset:"trial",access:"trial_credit",limitNote:"Check the account for any current signup credit. No recurring free quota is assumed."}
+  {id:"nvidia",label:"NVIDIA NIM API Catalog",kind:"openai",envKey:"NVIDIA_API_KEY",modelEnv:"VJCT_ROUTER_NVIDIA_MODEL",model:"nvidia/nemotron-3.5-decision-8b",endpoint:"https://integrate.api.nvidia.com/v1/chat/completions",reset:"short",access:"limited_free",limitNote:"Selected catalog models offer free inference/prototyping. No single fixed public quota is assumed; use account/model limits and Retry-After."},
+  {id:"cerebras",label:"Cerebras Inference",kind:"openai",envKey:"CEREBRAS_API_KEY",modelEnv:"VJCT_ROUTER_CEREBRAS_MODEL",model:"gpt-oss-120b",endpoint:"https://api.cerebras.ai/v1/chat/completions",reset:"trial",access:"trial_credit",limitNote:"One-time $5 trial requires a verified payment method and expires after 30 days. No renewable free tier; do not add a card just for this."},
+  {id:"siliconflow",label:"SiliconFlow",kind:"openai",envKey:"SILICONFLOW_API_KEY",modelEnv:"VJCT_ROUTER_SILICONFLOW_MODEL",model:"Qwen/Qwen3-8B",endpoint:"https://api.siliconflow.com/v1/chat/completions",reset:"trial",access:"trial_credit",limitNote:"New accounts may receive $1 promotional credit; model limits vary and the free-model limits are not a universal token allowance."},
+  {id:"hyperbolic",label:"Hyperbolic",kind:"openai",envKey:"HYPERBOLIC_API_KEY",modelEnv:"VJCT_ROUTER_HYPERBOLIC_MODEL",model:"meta-llama/Llama-3.3-70B-Instruct",endpoint:"https://api.hyperbolic.xyz/v1/chat/completions",reset:"trial",access:"trial_credit",limitNote:"Free-tier personal accounts may receive $1 after phone verification; this is a one-time credit, not a daily token refill."}
 ];
 
 function json(body:unknown,status=200,origin:string|null=null){
@@ -305,12 +305,14 @@ Deno.serve(async(req:Request)=>{
 
   const fallbacks:string[]=[];
   const exhausted:string[]=[];
+  const retryTimes:string[]=[];
   const healthMap=await loadHealthMap(ctx);
   for(const p of ordered){
     const health=healthMap.get(p.id);
     const cooldown=health?.cooldown_until?new Date(health.cooldown_until).getTime():0;
     if(cooldown>Date.now()){
       exhausted.push(p.label+" cooling down until "+new Date(cooldown).toISOString());
+      retryTimes.push(new Date(cooldown).toISOString());
       continue;
     }
     try{
@@ -331,10 +333,11 @@ Deno.serve(async(req:Request)=>{
       const message=String(error instanceof Error?error.message:"Provider request failed").slice(0,450);
       fallbacks.push(p.id+": "+message);
       if(state.state==="quota_exhausted"||state.state==="credits_exhausted"||state.state==="invalid_key"||state.state==="configuration_error")exhausted.push(p.label+" — "+state.state);
+      if(state.cooldown)retryTimes.push(state.cooldown);
       await recordProvider(ctx,p,{input:0,output:0},status||500,state.state,message,state.cooldown);
     }
   }
   await logEvent(ctx,{user_id:ctx.user.id,status:"failed",latency_ms:Date.now()-start,fallback_count:fallbacks.length,eval_pass:false,eval_flags:exhausted,error_code:"all_providers_exhausted"});
-  const resetTimes=[...ordered.map(p=>healthMap.get(p.id)?.cooldown_until||resetAt(p.reset)).filter(Boolean) as string[]].sort();
+  const resetTimes=retryTimes.sort();
   return json({error:"All configured providers are currently unavailable or out of quota. No free API pool can guarantee unlimited service.",fallbacks,exhausted,retry_at:resetTimes[0]||null},429,origin);
 });
