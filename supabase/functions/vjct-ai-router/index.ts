@@ -137,7 +137,7 @@ async function providerFetch(p:Provider,messages:ChatMessage[],system:string){
       method:"POST",
       headers:{"Content-Type":"application/json",Authorization:"Bearer "+key,...(p.id==="openrouter"?{"HTTP-Referer":"https://vjct.co.uk","X-Title":"VJCT AI"}:{})},
       signal:controller,
-      body:JSON.stringify({model,messages:allMessages,temperature:0.35,max_tokens:1100,stream:false})
+      body:JSON.stringify({model,messages:allMessages,temperature:0.35,max_tokens:1100,...(p.id==="cerebras"?{max_completion_tokens:1100}:{}),stream:false})
     });
   }
   if(!response.ok){
