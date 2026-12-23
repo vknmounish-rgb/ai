@@ -192,7 +192,7 @@ async function searchTedOpenNotices(): Promise<Array<Record<string,unknown>>> {
   const countryNames: Record<string,string> = {
     LTU:"Lithuania",POL:"Poland",DEU:"Germany",GRC:"Greece",ESP:"Spain",ITA:"Italy",
     BEL:"Belgium",ROU:"Romania",HUN:"Hungary",SWE:"Sweden",BGR:"Bulgaria",
-    CZE:"Czechia",HRV:"Croatia",NOR:"Norway",FRA:"France",IRL:"Ireland",NLD:"Netherlands",
+    CZE:"Czechia",HRV:"Croatia",NOR:"Norway",FRA:"France",IRL:"Ireland",NLD:"Netherlands",CYP:"Cyprus",
   };
   const keywords = ["sap","erp","payroll","human resources","cloud","azure","microsoft","cyber","security","mfa","audit","software","it services","digital","platform","data","integration","support","network","firewall","application","development","system"];
   const candidates = notices.map(notice => {
@@ -489,7 +489,7 @@ async function runGroqEmailDrafts(records: Array<Record<string,unknown>>): Promi
     "Return only valid JSON with one key named email_drafts. Each item must contain source_email_id, to, subject and body. Use an empty array when no safe reply is justified.",
     "Create at most 3 replies, and only where the supplied summary clearly shows a message that needs a response. Ignore no-reply, newsletter, bulk marketing, LinkedIn/security alerts, internal/admin messages and the Director's own messages.",
     "source_email_id must exactly match a supplied record id. to must exactly match that same record's sender email address. Never guess or construct addresses. Subject must start with Re: and preserve the original topic.",
-    "Never claim VJCT has customers, a strong track record, certifications, staff, partner status or delivery capacity unless the supplied message itself establishes it. Do not promise prices, deadlines, bids or outcomes. Ask for missing information. If no safe reply is justified, return an empty email_drafts array.",
+    "Never claim VJCT has customers, a strong track record, certifications, staff, partner status, active projects or delivery capacity unless the supplied message itself establishes it. Do not promise prices, deadlines, bids or outcomes. Ask for missing information. Do not use [Your Name] or any sign-off placeholder; sign as VJ Cloud Tech Team. Do not imply an active vacancy or engagement unless the email explicitly establishes one. If no safe reply is justified, return an empty email_drafts array.",
     "These are approval requests only. No email is sent.",
     "Mailbox records: " + JSON.stringify(records),
   ].join(" ");
@@ -803,8 +803,15 @@ Deno.serve(async (req: Request) => {
         savedTenderCount += 1;
       }
     }
+    const tenderSafeText = agentId === "VJCT-AGENT-001"
+      ? text
+        .replace(/six verified EU tender opportunities/gi, tedTenderContext.length + " verified EU tender opportunities")
+        .replace(/all six are above the SME threshold/gi, "SME suitability is not stated for most notices; do not infer SME eligibility")
+        .replace(/none are open-competitive UK tenders at present/gi, "the verified records in this run are EU-issued notices")
+        .replace(/No UK-based competition is currently available/gi, "No UK-issued competition was verified in this run")
+      : text;
     const reportText = agentId === "VJCT-AGENT-001" && tedTenderContext.length
-      ? text + "\\n\\n## Verified active TED tender opportunities\\n" +
+      ? tenderSafeText + "\\n\\n## Verified active TED tender opportunities\\n" +
         tedTenderContext.map((item,index)=>"- **"+String(item.title)+"** — "+String(item.buyer)+", "+String(item.country)+"; closing date "+String(item.deadline_at).slice(0,10)+"; GPA covered, participation not reserved; SME suitability "+(item.sme_suitable===null?"not stated":item.sme_suitable?"yes":"no")+". [Official TED notice]("+String(item.source_url)+")").join("\\n") +
         "\\n\\nThese notices are active competitions with future deadlines. GPA coverage is marked yes and reserved participation none; UK supplier access still depends on the contract's covered service, threshold, lot rules and qualification requirements. Review each notice before deciding to bid."
       : text;
