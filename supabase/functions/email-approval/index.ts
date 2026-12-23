@@ -211,7 +211,8 @@ Deno.serve(async (req: Request) => {
           return json({ success: true, id: existing[0].id, status: "pending", reused: true, notification_sent: false });
         }
       }
-      const row = await createRequest(draft, actor, internalCreate ? "VJCT-ASSISTANT" : null, sourceEmailId);
+      const requestedAgent = internalCreate && input.agent_id === "VJCT-AGENT-008" ? "VJCT-AGENT-008" : internalCreate ? "VJCT-ASSISTANT" : null;
+      const row = await createRequest(draft, actor, requestedAgent, sourceEmailId);
       try {
         const notification = await notifyDirector(row.id, draft);
         await audit(row.id, "notification_sent", actor, row.payload?.payload_sha256 || null, { provider: notification.provider });
