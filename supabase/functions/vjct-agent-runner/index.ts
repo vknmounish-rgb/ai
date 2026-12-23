@@ -410,7 +410,7 @@ Deno.serve(async (req: Request) => {
         const sourceEmailId = String(raw.source_email_id || "").trim();
         const sourceRecord = mailboxContext.find(row => String(row.id || "") === sourceEmailId);
         const sender = String(sourceRecord?.sender || "");
-        const senderMatch = sender.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/i);
+        const senderMatch = sender.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
         const to = String(raw.to || "").trim();
         const subject = String(raw.subject || "").trim();
         const body = String(raw.body || "").trim();
