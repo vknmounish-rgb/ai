@@ -21,7 +21,7 @@
  <div class="layout">
   <section class="panel">
    <div class="row"><h2 id="formTitle">Prepare an email for approval</h2><button class="btn secondary" id="reconnectZoho" type="button">Reconnect Zoho Mail</button></div>
-   <p class="muted">All outgoing mail is sent from vjcloudtech@vjct.co.uk through the authorised Zoho mailbox. Submitting creates a pending request and sends an approval notification to the same address. It does not send the tender email.</p>
+   <p class="muted">All outgoing mail is sent from vjcloudtech@vjct.co.uk through the authorised Zoho mailbox. The form below is a working draft until you select <b>Submit for approval</b>. Only submitted drafts appear in the Approval queue. Submission creates a pending request and emails the Director a review notification; it does not send the recipient email.</p>
    <form id="draftForm">
     <div class="field"><label for="to">Recipient email</label><input id="to" type="email" maxlength="254" required placeholder="buyer@example.co.uk"></div>
     <div class="field"><label for="subject">Subject</label><input id="subject" maxlength="300" required placeholder="Tender clarification – [reference]"></div>
@@ -132,7 +132,14 @@
   $('gate').classList.add('hidden');$('app').classList.remove('hidden');
   await refresh();
   const id=params.get('id'), action=params.get('action');
-  if(params.get('draft')==='1'){
+  if(params.get('draft')==='1' && params.get('type')==='email'){
+   $('to').value=params.get('to')||'';
+   $('subject').value=params.get('subject')||'';
+   $('body').value=params.get('body')||'';
+   notice('Your email draft is ready to review. It is not yet in the Approval queue. Check the recipient, subject and message, then select Submit for approval to create the pending request and notify the Director.','ok');
+   // Remove draft content from the browser address bar after filling the form.
+   history.replaceState(null,'',location.pathname);
+  } else if(params.get('draft')==='1'){
    const tender=params.get('tender')||'the tender opportunity';
    const buyer=params.get('buyer')||'Procurement Team';
    const source=params.get('url')||'';
