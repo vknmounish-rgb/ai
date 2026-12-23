@@ -3,7 +3,9 @@
 # validated scheduler secret; do not remove their in-function checks.
 
 [functions.vjct-agent-runner]
-verify_jwt = true
+# The function validates the Director's AAL2 JWT for manual runs and the
+# private scheduler secret for cron runs before doing any work.
+verify_jwt = false
 
 [functions.tender-checklist-export]
 verify_jwt = false
