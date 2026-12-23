@@ -165,7 +165,14 @@ function errorState(p:Provider,error:any){
   if(status===402)return {state:"credits_exhausted",cooldown:null as string|null};
   if(status===401||status===403)return {state:"invalid_key",cooldown:null as string|null};
   if(status===404||status===400)return {state:"configuration_error",cooldown:null as string|null};
-  if(status===429)return {state:"quota_exhausted",cooldown:retryAfterDate(error?.retryAfter)||resetAt(p.reset)||new Date(Date.now()+60*60*1000).toISOString()};
+  if(status===429){
+    const retry=retryAfterDate(error?.retryAfter);
+    const detail=String(error?.message||"").toLowerCase();
+    if(retry)return {state:"quota_exhausted",cooldown:retry};
+    if(/monthly|per month|calls per month/.test(detail))return {state:"quota_exhausted",cooldown:nextMonthUtc()};
+    if(/per day|daily|rpd|tpd|neurons.*day|day.*quota/.test(detail))return {state:"quota_exhausted",cooldown:resetAt(p.reset)||new Date(Date.now()+24*60*60*1000).toISOString()};
+    return {state:"quota_exhausted",cooldown:new Date(Date.now()+60*1000).toISOString()};
+  }
   if(status>=500||status===0)return {state:"unavailable",cooldown:new Date(Date.now()+60*60*1000).toISOString()};
   return {state:"unavailable",cooldown:new Date(Date.now()+15*60*1000).toISOString()};
 }
