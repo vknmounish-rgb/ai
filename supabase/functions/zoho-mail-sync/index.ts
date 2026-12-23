@@ -147,8 +147,8 @@ Deno.serve(async (req: Request) => {
       folderId: String(inbox.folderId),
       limit: "50",
       start: "1",
-      sortBy: "time",
-      sortOrder: "false",
+      sortBy: "date",
+      sortorder: "false",
     });
     const messagePayload = await zohoFetch(
       base,
